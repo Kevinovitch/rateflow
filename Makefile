@@ -5,7 +5,9 @@ export HOST_GID := $(shell id -g)
 
 COMPOSE := docker compose
 
-.PHONY: help build up down sh logs install deptrac
+.PHONY: help build up down sh logs install deptrac \
+	test test-unit test-integration test-functional behat \
+	phpstan cs-check cs-fix coverage qa
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -30,3 +32,35 @@ install: ## Installe les dépendances Composer
 
 deptrac: ## Vérifie les règles d'architecture
 	$(COMPOSE) exec php vendor/bin/deptrac analyse
+
+test: test-unit test-integration test-functional behat ## Lance tous les tests
+
+test-unit: ## Lance les tests unitaires (sans les autres services)
+	$(COMPOSE) run --rm --no-deps php vendor/bin/phpunit --testsuite unit
+
+test-integration: ## Lance les tests d'intégration
+	$(COMPOSE) exec php vendor/bin/phpunit --testsuite integration
+
+test-functional: ## Lance les tests fonctionnels
+	$(COMPOSE) exec php vendor/bin/phpunit --testsuite functional
+
+behat: ## Lance les scénarios Behat
+	$(COMPOSE) exec php vendor/bin/behat
+
+phpstan: ## Analyse statique (niveau max)
+	$(COMPOSE) exec php bin/console cache:warmup --env=dev
+	$(COMPOSE) exec php vendor/bin/phpstan analyse --memory-limit=512M
+
+cs-check: ## Vérifie le style sans modifier les fichiers
+	$(COMPOSE) exec php vendor/bin/php-cs-fixer fix --dry-run --diff
+
+cs-fix: ## Corrige le style
+	$(COMPOSE) exec php vendor/bin/php-cs-fixer fix
+
+coverage: ## Vérifie la couverture du domaine par les tests unitaires (95 % minimum)
+	$(COMPOSE) run --rm --no-deps php rm -f var/coverage/clover.xml
+	@# Sans fichier PHP dans le domaine, PHPUnit émet un avertissement bloquant et aucun rapport
+	$(COMPOSE) run --rm --no-deps php sh -c 'if [ -n "$$(find src/Domain -name "*.php")" ]; then php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml; fi'
+	$(COMPOSE) run --rm --no-deps php php bin/coverage-check.php var/coverage/clover.xml src/Domain
+
+qa: cs-check phpstan deptrac test ## Lance tous les contrôles qualité
