@@ -14,7 +14,12 @@ make up
 make install
 ```
 
-L'API est ensuite disponible sur http://localhost:8080/api.
+L'API est ensuite disponible sur http://localhost:8080/api/v1 :
+
+- documentation Swagger UI : http://localhost:8080/api/v1/docs ;
+- spécification OpenAPI (JSON) : http://localhost:8080/api/v1/docs.jsonopenapi.
+
+Versioning : toutes les routes sont préfixées par `/api/v1` ; les évolutions incompatibles seront publiées sous `/api/v2`.
 
 ## Intégration continue
 
