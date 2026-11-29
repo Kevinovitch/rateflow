@@ -1,0 +1,10 @@
+default:
+  suites:
+    default:
+      paths:
+        - '%paths.base%/features'
+      contexts:
+        - App\Tests\Behat\FeatureContext
+  extensions:
+    FriendsOfBehat\SymfonyExtension:
+      bootstrap: tests/Behat/bootstrap.php

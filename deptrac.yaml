@@ -1,6 +1,7 @@
 deptrac:
   paths:
     - ./src
+    - ./tests
   layers:
     - name: Domain
       collectors:
@@ -18,6 +19,10 @@ deptrac:
       collectors:
         - type: directory
           value: src/UI/.*
+    - name: Tests
+      collectors:
+        - type: directory
+          value: tests/.*
     # Toute classe avec espace de noms hors de App\ (Symfony et autres paquets).
     # Sans cette couche, Deptrac ne signale pas les dépendances vers les vendors.
     - name: Vendor
@@ -35,4 +40,10 @@ deptrac:
     UI:
       - Application
       - Domain
+      - Vendor
+    Tests:
+      - Domain
+      - Application
+      - Infrastructure
+      - UI
       - Vendor

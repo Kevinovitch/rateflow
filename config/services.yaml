@@ -23,3 +23,14 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+when@test:
+    services:
+        _defaults:
+            autowire: true
+            autoconfigure: true
+
+        # Les contextes Behat sont des services Symfony
+        App\Tests\Behat\:
+            resource: '../tests/Behat/'
+            exclude: '../tests/Behat/bootstrap.php'

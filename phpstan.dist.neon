@@ -1,0 +1,9 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+        - bin/coverage-check.php
+    symfony:
+        # Généré par le cache dev : "make phpstan" le reconstruit avant l'analyse
+        containerXmlPath: var/cache/dev/App_KernelDevDebugContainer.xml

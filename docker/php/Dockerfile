@@ -6,8 +6,9 @@ ARG GID=1000
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip libicu-dev libpq-dev libzip-dev \
     && docker-php-ext-install -j"$(nproc)" intl opcache pdo_pgsql zip \
-    && pecl install redis \
-    && docker-php-ext-enable redis \
+    && pecl install redis pcov \
+    && docker-php-ext-enable redis pcov \
+    && echo 'pcov.enabled=0' > /usr/local/etc/php/conf.d/zz-pcov.ini \
     && rm -rf /var/lib/apt/lists/* /tmp/pear
 
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
