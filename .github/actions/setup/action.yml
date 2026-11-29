@@ -1,0 +1,35 @@
+name: Setup
+description: Installe PHP 8.3 avec ses extensions et les dépendances Composer (avec cache)
+
+inputs:
+  coverage:
+    description: Pilote de couverture passé à setup-php (none, pcov ou xdebug)
+    required: false
+    default: none
+
+runs:
+  using: composite
+  steps:
+    - name: Setup PHP
+      uses: shivammathur/setup-php@v2
+      with:
+        php-version: '8.3'
+        extensions: intl, pdo_pgsql, zip, redis
+        coverage: ${{ inputs.coverage }}
+        tools: composer:v2
+
+    - name: Get Composer cache directory
+      id: composer-cache
+      shell: bash
+      run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache Composer packages
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        key: ${{ runner.os }}-composer-${{ hashFiles('composer.lock') }}
+        restore-keys: ${{ runner.os }}-composer-
+
+    - name: Install dependencies
+      shell: bash
+      run: composer install --no-interaction --no-progress --prefer-dist

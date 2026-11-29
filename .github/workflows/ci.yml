@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: PHP-CS-Fixer
+        run: vendor/bin/php-cs-fixer fix --dry-run --diff
+
+      # PHPStan lit le conteneur compilé de l'environnement dev
+      - name: Warm up dev cache
+        run: bin/console cache:warmup --env=dev
+
+      - name: PHPStan
+        run: vendor/bin/phpstan analyse --memory-limit=512M
+
+  architecture:
+    name: architecture
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Deptrac
+        run: vendor/bin/deptrac analyse
+
+  unit:
+    name: unit
+    needs: architecture
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          coverage: pcov
+
+      - name: Unit tests
+        run: vendor/bin/phpunit --testsuite unit
+
+      # Même logique que "make coverage" : sans fichier PHP dans le domaine,
+      # PHPUnit émet un avertissement bloquant et aucun rapport
+      - name: Domain coverage
+        run: |
+          rm -f var/coverage/clover.xml
+          if [ -n "$(find src/Domain -name '*.php')" ]; then
+            php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml
+          fi
+          php bin/coverage-check.php var/coverage/clover.xml src/Domain
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: var/coverage/
+          if-no-files-found: ignore
+
+  integration:
+    name: integration
+    needs: unit
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql://rateflow:rateflow@127.0.0.1:5432/rateflow?serverVersion=16&charset=utf8
+      REDIS_URL: redis://127.0.0.1:6379
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rateflow
+          POSTGRES_USER: rateflow
+          POSTGRES_PASSWORD: rateflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rateflow -d rateflow"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Integration tests
+        run: vendor/bin/phpunit --testsuite integration
+
+  functional:
+    name: functional
+    needs: unit
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql://rateflow:rateflow@127.0.0.1:5432/rateflow?serverVersion=16&charset=utf8
+      REDIS_URL: redis://127.0.0.1:6379
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rateflow
+          POSTGRES_USER: rateflow
+          POSTGRES_PASSWORD: rateflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rateflow -d rateflow"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+
+      - name: Functional tests
+        run: vendor/bin/phpunit --testsuite functional
+
+      - name: Behat
+        run: vendor/bin/behat
