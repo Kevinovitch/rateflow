@@ -1,6 +1,17 @@
 api_platform:
     title: RateFlow API
     version: 1.0.0
+    description: |
+        Currency conversion REST API.
+
+        Authentication uses a Bearer token (JWT) sent in the `Authorization` header.
+
+        Source code: [github.com/Kevinovitch/rateflow](https://github.com/Kevinovitch/rateflow)
+    swagger:
+        http_auth:
+            JWT:
+                scheme: bearer
+                bearerFormat: JWT
     mapping:
         paths: ['%kernel.project_dir%/src/UI/Api']
     defaults:
