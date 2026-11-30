@@ -14,6 +14,16 @@ api_platform:
                 bearerFormat: JWT
     mapping:
         paths: ['%kernel.project_dir%/src/UI/Api']
+    # Traduction exceptions -> statut HTTP pour les opérations API Platform.
+    # Le Domain lève des exceptions métier sans connaître HTTP : chaque ticket
+    # déclare ici les exceptions du Domain qu'il introduit, avec leur statut.
+    # Déclarer cette clé remplace les valeurs par défaut d'API Platform :
+    # les deux premières lignes les reprennent à l'identique.
+    exception_to_status:
+        Symfony\Component\Serializer\Exception\ExceptionInterface: 400
+        ApiPlatform\Metadata\Exception\InvalidArgumentException: 400
+        # Troisième valeur par défaut, à rétablir avec l'installation de Doctrine ORM :
+        # Doctrine\ORM\OptimisticLockException: 409
     defaults:
         stateless: true
         cache_headers:
