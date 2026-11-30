@@ -48,6 +48,10 @@ Statuts couverts à terme :
 | 429 | Limite de requêtes dépassée | RFL-19 |
 | 503 | Fournisseur de taux (Frankfurter) indisponible | RFL-11 |
 
+## Décisions d'architecture
+
+Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/adr/) : architecture hexagonale et DDD léger, usage de brick/money dans le domaine…
+
 ## Intégration continue
 
 Le workflow GitHub Actions [CI](.github/workflows/ci.yml) s'exécute sur chaque pull request vers `main` et sur chaque push sur `main`. Ses jobs s'enchaînent ainsi :

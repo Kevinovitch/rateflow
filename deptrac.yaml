@@ -2,6 +2,13 @@ deptrac:
   paths:
     - ./src
     - ./tests
+  analyser:
+    # "use" en plus des valeurs par défaut : un import vendor interdit est signalé
+    # même s'il n'est pas (encore) utilisé dans le code
+    types:
+      - class
+      - function
+      - use
   layers:
     - name: Domain
       collectors:
@@ -23,14 +30,23 @@ deptrac:
       collectors:
         - type: directory
           value: tests/.*
-    # Toute classe avec espace de noms hors de App\ (Symfony et autres paquets).
+    # brick/money et brick/math : visibles uniquement dans le Domain, derrière notre Money
+    # (docs/adr/0002-brick-money-dans-le-domaine.md). Autorisés aussi pour les tests ;
+    # interdits partout ailleurs, y compris dans Infrastructure et UI.
+    - name: Brick
+      collectors:
+        - type: classNameRegex
+          value: '#^Brick\\#'
+    # Toute autre classe avec espace de noms hors de App\ (Symfony et autres paquets).
     # Sans cette couche, Deptrac ne signale pas les dépendances vers les vendors.
     - name: Vendor
       collectors:
         - type: classNameRegex
-          value: '#^(?!App\\)[^\\]+\\#'
+          value: '#^(?!App\\|Brick\\)[^\\]+\\#'
   ruleset:
-    Domain: ~
+    # Seule exception au Domain sans dépendance : Brick, voir docs/adr/0002-brick-money-dans-le-domaine.md
+    Domain:
+      - Brick
     Application:
       - Domain
     Infrastructure:
@@ -46,4 +62,5 @@ deptrac:
       - Application
       - Infrastructure
       - UI
+      - Brick
       - Vendor

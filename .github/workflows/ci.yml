@@ -54,17 +54,10 @@ jobs:
         with:
           coverage: pcov
 
-      - name: Unit tests
-        run: vendor/bin/phpunit --testsuite unit
-
-      # Même logique que "make coverage" : sans fichier PHP dans le domaine,
-      # PHPUnit émet un avertissement bloquant et aucun rapport
-      - name: Domain coverage
+      # Une seule exécution : tests unitaires et couverture du domaine (même commande que "make coverage")
+      - name: Unit tests and domain coverage
         run: |
-          rm -f var/coverage/clover.xml
-          if [ -n "$(find src/Domain -name '*.php')" ]; then
-            php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml
-          fi
+          php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml
           php bin/coverage-check.php var/coverage/clover.xml src/Domain
 
       - name: Upload coverage report
@@ -73,7 +66,7 @@ jobs:
         with:
           name: coverage
           path: var/coverage/
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   integration:
     name: integration
