@@ -4,10 +4,11 @@ export HOST_UID := $(shell id -u)
 export HOST_GID := $(shell id -g)
 
 COMPOSE := docker compose
+PROD_DOCKERFILE := docker/prod/Dockerfile
 
 .PHONY: help build up down sh logs install deptrac \
 	test test-unit test-integration test-functional behat \
-	phpstan cs-check cs-fix coverage qa
+	phpstan cs-check cs-fix coverage qa prod-build prod-size
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -63,3 +64,12 @@ coverage: ## Vérifie la couverture du domaine par les tests unitaires (95 % min
 	$(COMPOSE) run --rm --no-deps php php bin/coverage-check.php var/coverage/clover.xml src/Domain
 
 qa: cs-check phpstan deptrac test ## Lance tous les contrôles qualité
+
+prod-build: ## Construit les images de production (rateflow-app:prod et rateflow-web:prod)
+	docker build -f $(PROD_DOCKERFILE) --target app -t rateflow-app:prod .
+	docker build -f $(PROD_DOCKERFILE) --target web -t rateflow-web:prod .
+
+prod-size: ## Affiche la taille non compressée des images de production
+	@for image in rateflow-app:prod rateflow-web:prod; do \
+		printf '%-20s %s Mo\n' "$$image" "$$(docker/prod/image-size.sh $$image | awk '{ printf "%.1f", $$1 / 1000000 }')"; \
+	done

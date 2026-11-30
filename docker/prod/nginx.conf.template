@@ -1,0 +1,59 @@
+# Rendu par envsubst au démarrage du conteneur : ${PHP_FPM_UPSTREAM} vient de l'environnement.
+# Les variables nginx ($uri, ...) ne sont pas touchées, l'image ne substitue que les variables définies.
+server {
+    listen 8080;
+    server_name _;
+    root /app/public;
+
+    server_tokens off;
+    client_max_body_size 1m;
+
+    access_log /dev/stdout;
+    error_log /dev/stderr warn;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_comp_level 5;
+    gzip_min_length 256;
+    gzip_types
+        application/json
+        application/ld+json
+        application/problem+json
+        application/vnd.openapi+json
+        application/javascript
+        text/css
+        text/html
+        text/plain
+        image/svg+xml;
+
+    # Sonde de santé du conteneur web, indépendante de PHP
+    location = /nginx-health {
+        access_log off;
+        return 200;
+    }
+
+    location /bundles/ {
+        expires 7d;
+        access_log off;
+        try_files $uri =404;
+    }
+
+    location / {
+        try_files $uri /index.php$is_args$args;
+    }
+
+    # SCRIPT_FILENAME désigne le fichier dans le conteneur app : même chemin /app/public des deux côtés
+    location ~ ^/index\.php(/|$) {
+        fastcgi_pass ${PHP_FPM_UPSTREAM};
+        fastcgi_split_path_info ^(.+\.php)(/.*)$;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        fastcgi_param DOCUMENT_ROOT $realpath_root;
+        internal;
+    }
+
+    location ~ \.php$ {
+        return 404;
+    }
+}
