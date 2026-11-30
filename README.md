@@ -21,6 +21,33 @@ L'API est ensuite disponible sur http://localhost:8080/api/v1 :
 
 Versioning : toutes les routes sont préfixées par `/api/v1` ; les évolutions incompatibles seront publiées sous `/api/v2`.
 
+## Format des erreurs
+
+Les erreurs de l'API suivent le format Problem Details ([RFC 7807](https://www.rfc-editor.org/rfc/rfc7807), mise à jour par la [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), avec le Content-Type `application/problem+json` :
+
+```json
+{
+    "type": "about:blank",
+    "title": "Not Found",
+    "status": 404,
+    "detail": "The requested resource was not found."
+}
+```
+
+Pour une erreur serveur (5xx), `detail` reste générique (`An unexpected error occurred.`) hors mode debug : aucun message interne ni trace n'est exposé. Pour un 404, `detail` est toujours `The requested resource was not found.` : le message de routage Symfony n'est pas exposé. Les en-têtes portés par l'exception (`Retry-After`, `WWW-Authenticate`…) sont conservés.
+
+Règle : le Domain lève des exceptions métier sans rien savoir de HTTP ; la couche UI les traduit. Chaque ticket déclare le statut de ses exceptions dans la clé `exception_to_status` de [config/packages/api_platform.yaml](config/packages/api_platform.yaml).
+
+Statuts couverts à terme :
+
+| Statut | Cas | Ticket |
+|---|---|---|
+| 404 | Route ou ressource inconnue | RFL-18 |
+| 422 | Données invalides (inscription, conversion) | RFL-8, RFL-14 |
+| 401 | Authentification JWT absente ou invalide | RFL-9 |
+| 429 | Limite de requêtes dépassée | RFL-19 |
+| 503 | Fournisseur de taux (Frankfurter) indisponible | RFL-11 |
+
 ## Intégration continue
 
 Le workflow GitHub Actions [CI](.github/workflows/ci.yml) s'exécute sur chaque pull request vers `main` et sur chaque push sur `main`. Ses jobs s'enchaînent ainsi :

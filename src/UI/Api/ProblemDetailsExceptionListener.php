@@ -1,0 +1,104 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\UI\Api;
+
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Event\ExceptionEvent;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\KernelEvents;
+
+/**
+ * Traduit en Problem Details (RFC 7807 / 9457) les exceptions levées sous /api/v1
+ * hors des ressources API Platform (route inconnue, méthode non autorisée...).
+ *
+ * Priorité -100 : après le log de Symfony (0) et l'écouteur d'API Platform (-96),
+ * avant le rendu d'erreur HTML/JSON par défaut de Symfony (-128).
+ */
+#[AsEventListener(event: KernelEvents::EXCEPTION, priority: -100)]
+final class ProblemDetailsExceptionListener
+{
+    public const string CONTENT_TYPE = 'application/problem+json';
+
+    private const string API_PATH_PREFIX = '/api/v1';
+    private const string GENERIC_SERVER_ERROR_DETAIL = 'An unexpected error occurred.';
+    private const string NOT_FOUND_DETAIL = 'The requested resource was not found.';
+
+    public function __construct(
+        #[Autowire('%kernel.debug%')]
+        private readonly bool $debug,
+    ) {}
+
+    public function __invoke(ExceptionEvent $event): void
+    {
+        $request = $event->getRequest();
+
+        if (!$this->isApiPath($request) || $this->isHandledByApiPlatform($request)) {
+            return;
+        }
+
+        $exception = $event->getThrowable();
+        $status = Response::HTTP_INTERNAL_SERVER_ERROR;
+        $headers = [];
+
+        if ($exception instanceof HttpExceptionInterface) {
+            $status = $exception->getStatusCode();
+            $headers = $exception->getHeaders();
+        }
+
+        $title = Response::$statusTexts[$status] ?? 'Unknown Error';
+
+        $response = new JsonResponse(
+            [
+                'type' => 'about:blank',
+                'title' => $title,
+                'status' => $status,
+                'detail' => $this->detail($exception, $status, $title),
+            ],
+            $status,
+            $headers,
+        );
+        $response->headers->set('Content-Type', self::CONTENT_TYPE);
+
+        $event->setResponse($response);
+    }
+
+    private function isApiPath(Request $request): bool
+    {
+        $path = $request->getPathInfo();
+
+        return self::API_PATH_PREFIX === $path || str_starts_with($path, self::API_PATH_PREFIX . '/');
+    }
+
+    /**
+     * Même critère que ApiPlatform\Symfony\EventListener\ExceptionListener : API Platform
+     * normalise lui-même les erreurs de ses opérations, on ne les traite pas deux fois.
+     */
+    private function isHandledByApiPlatform(Request $request): bool
+    {
+        return $request->attributes->has('_api_resource_class')
+            || $request->attributes->getBoolean('_api_respond');
+    }
+
+    private function detail(\Throwable $exception, int $status, string $title): string
+    {
+        if ($status >= Response::HTTP_INTERNAL_SERVER_ERROR && !$this->debug) {
+            return self::GENERIC_SERVER_ERROR_DETAIL;
+        }
+
+        // Le message de routage Symfony (« No route found for ... ») n'est pas exposé.
+        if ($exception instanceof NotFoundHttpException) {
+            return self::NOT_FOUND_DETAIL;
+        }
+
+        $message = $exception->getMessage();
+
+        return '' !== $message ? $message : $title;
+    }
+}
