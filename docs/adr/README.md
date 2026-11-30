@@ -6,15 +6,16 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 
 | N° | Titre | Statut |
 |---|---|---|
-| [0001](0001-architecture-hexagonale-ddd-leger.md) | Architecture hexagonale et DDD léger | Accepté |
+| [0001](0001-architecture-hexagonale-ddd-leger.md) | Architecture hexagonale et DDD léger | Partiellement remplacé par [0003](0003-ports-et-doublures-en-memoire.md) (emplacement des ports) |
 | [0002](0002-brick-money-dans-le-domaine.md) | brick/money dans le domaine | Accepté |
+| [0003](0003-ports-et-doublures-en-memoire.md) | Ports du domaine et doublures en mémoire | Accepté, remplace partiellement [0001](0001-architecture-hexagonale-ddd-leger.md) |
 
 ## Mode d'emploi
 
 - **Quand en écrire un** : choix structurant ou coûteux à défaire (architecture, dépendance majeure, convention transverse), ou toute exception à une règle existante.
 - **Nom du fichier** : `NNNN-titre-en-kebab-case.md`, numéroté à la suite (le numéro n'est jamais réutilisé).
 - **Format court** : sections *Statut*, *Contexte*, *Décision*, *Alternatives*, *Conséquences* ; une page au plus.
-- **Statuts** : `Proposé`, `Accepté`, `Remplacé par NNNN`, `Abandonné`.
+- **Statuts** : `Proposé`, `Accepté`, `Remplacé par NNNN`, `Partiellement remplacé par NNNN (point concerné)`, `Abandonné`.
 - **Immuabilité** : un ADR accepté n'est plus réécrit. Pour changer de cap, on écrit un nouvel ADR et on passe l'ancien à `Remplacé par NNNN`.
 - **Traçabilité** : l'ADR est livré dans la même pull request que le code qu'il justifie, et le code ou la configuration concernés y renvoient (par exemple `deptrac.yaml` vers l'ADR 0002).
 - Ajouter la ligne correspondante dans l'index ci-dessus.

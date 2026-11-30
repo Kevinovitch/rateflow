@@ -2,7 +2,7 @@
 
 ## Statut
 
-Accepté (RFL-5, appliqué depuis RFL-1).
+Partiellement remplacé par [0003](0003-ports-et-doublures-en-memoire.md) (emplacement des ports).
 
 ## Contexte
 
