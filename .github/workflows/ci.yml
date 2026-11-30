@@ -146,3 +146,108 @@ jobs:
 
       - name: Behat
         run: vendor/bin/behat
+
+  # Image de production (docker/prod/Dockerfile, ADR 0005) : construction, taille et smoke test.
+  # Indépendant des tests, il tourne en parallèle d'eux une fois la qualité validée.
+  image:
+    name: image
+    needs: quality
+    runs-on: ubuntu-latest
+    env:
+      APP_IMAGE: rateflow-app:ci
+      WEB_IMAGE: rateflow-web:ci
+      # Taille maximale de l'image app, non compressée
+      MAX_APP_SIZE_MB: 200
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/prod/Dockerfile
+          target: app
+          tags: ${{ env.APP_IMAGE }}
+          push: false
+          load: true
+          cache-from: type=gha,scope=prod-app
+          cache-to: type=gha,scope=prod-app,mode=max
+
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/prod/Dockerfile
+          target: web
+          tags: ${{ env.WEB_IMAGE }}
+          push: false
+          load: true
+          cache-from: |
+            type=gha,scope=prod-app
+            type=gha,scope=prod-web
+          cache-to: type=gha,scope=prod-web,mode=max
+
+      - name: Check image size
+        run: |
+          {
+            echo '### Images de production'
+            echo
+            echo '| Image | Non compressée (somme des couches) | docker image inspect |'
+            echo '|---|---|---|'
+            for image in "$APP_IMAGE" "$WEB_IMAGE"; do
+              layers=$(docker/prod/image-size.sh "$image")
+              inspect=$(docker image inspect -f '{{.Size}}' "$image")
+              echo "| \`$image\` | $((layers / 1000000)) Mo | $((inspect / 1000000)) Mo |"
+            done
+            echo
+            echo "Seuil de l'image app : ${MAX_APP_SIZE_MB} Mo non compressés."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          size=$(docker/prod/image-size.sh "$APP_IMAGE")
+          max=$((MAX_APP_SIZE_MB * 1000000))
+          echo "$APP_IMAGE: $size octets (maximum : $max)"
+          if [ "$size" -gt "$max" ]; then
+            echo "::error::L'image app pèse $((size / 1000000)) Mo, au-delà de ${MAX_APP_SIZE_MB} Mo"
+            exit 1
+          fi
+
+      - name: Smoke test
+        run: |
+          docker network create smoke
+          docker run -d --name postgres --network smoke \
+            -e POSTGRES_DB=rateflow -e POSTGRES_USER=rateflow -e POSTGRES_PASSWORD=rateflow \
+            postgres:16
+          docker run -d --name redis --network smoke redis:7-alpine
+          # Secrets jetables, propres à ce test
+          docker run -d --name app --network smoke \
+            -e APP_SECRET="$(openssl rand -hex 16)" \
+            -e DATABASE_URL='postgresql://rateflow:rateflow@postgres:5432/rateflow?serverVersion=16&charset=utf8' \
+            -e REDIS_URL='redis://redis:6379' \
+            "$APP_IMAGE"
+          docker run -d --name web --network smoke -p 8080:8080 \
+            -e PHP_FPM_UPSTREAM=app:9000 \
+            "$WEB_IMAGE"
+
+          # /health répond 503 tant que PostgreSQL démarre
+          for attempt in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/health || true)
+            echo "Tentative $attempt : HTTP $code"
+            if [ "$code" = 200 ]; then
+              curl -si http://127.0.0.1:8080/health
+              exit 0
+            fi
+            sleep 2
+          done
+          echo '::error::/health ne répond pas 200'
+          exit 1
+
+      - name: Container logs
+        if: failure()
+        run: |
+          for container in web app postgres redis; do
+            echo "::group::$container"
+            docker logs "$container" 2>&1 || true
+            echo '::endgroup::'
+          done

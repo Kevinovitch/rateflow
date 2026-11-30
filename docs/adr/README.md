@@ -10,6 +10,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0002](0002-brick-money-dans-le-domaine.md) | brick/money dans le domaine | Accepté |
 | [0003](0003-ports-et-doublures-en-memoire.md) | Ports du domaine et doublures en mémoire | Accepté, remplace partiellement [0001](0001-architecture-hexagonale-ddd-leger.md) |
 | [0004](0004-healthcheck-sonde-de-disponibilite.md) | Healthcheck : une sonde de disponibilité | Accepté |
+| [0005](0005-image-de-production.md) | Image Docker de production | Accepté |
 
 ## Mode d'emploi
 

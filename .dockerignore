@@ -1,0 +1,40 @@
+# Contexte de build de l'image de production (docker/prod/Dockerfile, contexte = racine).
+# L'image de dev (docker/php) a son propre contexte et n'est pas concernée.
+
+# Dépôt, CI, documentation, outillage
+.git
+.github
+.idea
+.vscode
+docs
+README.md
+Makefile
+compose*.yaml
+.editorconfig
+
+# Dépendances et fichiers générés (reconstruits dans l'image)
+vendor
+node_modules
+var
+public/bundles
+config/reference.php
+
+# Tests et outils de qualité
+tests
+features
+behat*.yaml
+phpunit*.xml
+phpstan*.neon
+deptrac.yaml
+.deptrac.cache
+.php-cs-fixer*
+.phpunit.cache
+bin/coverage-check.php
+
+# Fichiers d'environnement : aucun n'entre dans l'image (valeurs fournies à l'exécution)
+.env
+.env.*
+
+# Configuration Docker de dev
+docker/php
+docker/nginx
