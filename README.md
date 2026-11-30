@@ -61,4 +61,8 @@ Le workflow GitHub Actions [CI](.github/workflows/ci.yml) s'exécute sur chaque 
 3. `unit` : tests unitaires et couverture du domaine (95 % minimum) ;
 4. `integration` et `functional`, en parallèle, avec PostgreSQL 16 et Redis 7 : tests d'intégration, tests fonctionnels puis scénarios Behat.
 
-Chaque job ne démarre que si le précédent a réussi.
+Chaque job ne démarre que si le précédent a réussi. Le job `terraform` (format, validation et TFLint du code d'infrastructure, sans identifiant AWS) tourne en parallèle, indépendamment des autres.
+
+## Déploiement
+
+L'infrastructure AWS (ECS Fargate, ALB, RDS PostgreSQL, ElastiCache Redis) est décrite avec Terraform dans [infra/](infra/README.md), qui détaille l'ordre des commandes, la vérification et la destruction de l'environnement, ainsi que son coût.

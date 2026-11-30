@@ -251,3 +251,47 @@ jobs:
             docker logs "$container" 2>&1 || true
             echo '::endgroup::'
           done
+
+  # Infrastructure (infra/, ADR 0006) : format, validation et lint, sans backend ni identifiant AWS.
+  # Indépendant du code PHP, il démarre immédiatement.
+  terraform:
+    name: terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.2
+          terraform_wrapper: false
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.60.0
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: Terraform validate
+        run: |
+          for dir in bootstrap prod; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" init -backend=false -input=false
+            terraform -chdir="$dir" validate
+            echo '::endgroup::'
+          done
+
+      - name: TFLint
+        env:
+          # Téléchargement du plugin AWS sans atteindre la limite anonyme de l'API GitHub
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          tflint --init
+          for dir in bootstrap prod; do
+            echo "::group::$dir"
+            tflint --chdir="$dir" --config=../.tflint.hcl
+            echo '::endgroup::'
+          done

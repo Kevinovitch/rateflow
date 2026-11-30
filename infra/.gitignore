@@ -1,0 +1,13 @@
+# Fournisseurs téléchargés par terraform init
+.terraform/
+
+# État local du bootstrap (et toute copie locale d'état) : il ne se versionne pas
+*.tfstate
+*.tfstate.*
+
+# Plans enregistrés, fichiers de variables et configuration du backend : propres à chaque compte
+*.tfplan
+*.tfvars
+backend.hcl
+crash.log
+.tflint.d/

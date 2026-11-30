@@ -1,0 +1,4 @@
+# Copier en backend.hcl (gitignoré) et remplacer l'ID de compte,
+# ou reprendre la sortie state_bucket de infra/bootstrap :
+#   terraform -chdir=infra/bootstrap output -raw state_bucket
+bucket = "rateflow-tfstate-123456789012"
