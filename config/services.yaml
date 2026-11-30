@@ -21,6 +21,12 @@ services:
         # Le domaine reste indépendant du framework : aucun service enregistré
         exclude: '../src/Domain/'
 
+    # Les sondes de /health (App\UI\Http\HealthController) : l'Application ne porte
+    # aucun attribut Symfony, l'étiquette est posée ici
+    _instanceof:
+        App\Application\Health\HealthCheck:
+            tags: ['app.health_check']
+
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
 

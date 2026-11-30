@@ -25,6 +25,18 @@
             "ref": "fdd756167454623e21f1d769c5b814b243782a67"
         }
     },
+    "doctrine/doctrine-bundle": {
+        "version": "2.19",
+        "recipe": {
+            "repo": "github.com/symfony/recipes",
+            "branch": "main",
+            "version": "2.13",
+            "ref": "620b57f496f2e599a6015a9fa222c2ee0a32adcb"
+        },
+        "files": [
+            "config/packages/doctrine.yaml"
+        ]
+    },
     "friends-of-behat/symfony-extension": {
         "version": "v2.7.0"
     },

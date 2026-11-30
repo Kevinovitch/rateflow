@@ -1,0 +1,9 @@
+# DBAL seul : pas d'ORM ni de migrations à ce stade (RFL-20).
+doctrine:
+    dbal:
+        url: '%env(resolve:DATABASE_URL)%'
+        profiling_collect_backtrace: '%kernel.debug%'
+        # Timeout de connexion court (secondes) : une base injoignable ne doit pas bloquer
+        # un worker PHP ni la sonde /health (docs/adr/0004-healthcheck-sonde-de-disponibilite.md).
+        options:
+            !php/const PDO::ATTR_TIMEOUT: 2

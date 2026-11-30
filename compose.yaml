@@ -7,6 +7,12 @@ services:
         GID: ${HOST_GID:-1000}
     volumes:
       - .:/app
+    # Un service arrêté disparaît du DNS de Docker, qui relaie alors la requête au résolveur
+    # de l'hôte, parfois lent (~10 s sous Docker Desktop/WSL). Les timeouts de connexion
+    # n'incluent pas la résolution : on la borne pour que /health échoue vite (ADR 0004).
+    dns_opt:
+      - timeout:1
+      - attempts:1
     depends_on:
       postgres:
         condition: service_healthy
