@@ -53,16 +53,17 @@ function containsPhpFile(string $directory): bool
  */
 function checkCoverage(string $reportPath, string $sourceDirectory): array
 {
+    // Le domaine contient du code depuis RFL-6 : un dossier vide ou sans ligne exécutable
+    // signale une erreur de configuration et bloque au lieu d'avertir
     $nothingToCover = [
-        'exitCode' => 0,
-        'message' => sprintf('AVERTISSEMENT : aucune ligne exécutable dans %s, la couverture n\'est pas vérifiée.', $sourceDirectory),
+        'exitCode' => 1,
+        'message' => sprintf('ERREUR : aucune ligne exécutable dans %s, la couverture ne peut pas être vérifiée.', $sourceDirectory),
     ];
 
     if (!is_dir($sourceDirectory)) {
         return ['exitCode' => 1, 'message' => sprintf('ERREUR : dossier source introuvable : %s', $sourceDirectory)];
     }
 
-    // Sans aucun fichier PHP, PHPUnit ne produit pas de rapport
     if (!containsPhpFile($sourceDirectory)) {
         return $nothingToCover;
     }

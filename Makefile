@@ -59,8 +59,7 @@ cs-fix: ## Corrige le style
 
 coverage: ## Vérifie la couverture du domaine par les tests unitaires (95 % minimum)
 	$(COMPOSE) run --rm --no-deps php rm -f var/coverage/clover.xml
-	@# Sans fichier PHP dans le domaine, PHPUnit émet un avertissement bloquant et aucun rapport
-	$(COMPOSE) run --rm --no-deps php sh -c 'if [ -n "$$(find src/Domain -name "*.php")" ]; then php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml; fi'
+	$(COMPOSE) run --rm --no-deps php php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml
 	$(COMPOSE) run --rm --no-deps php php bin/coverage-check.php var/coverage/clover.xml src/Domain
 
 qa: cs-check phpstan deptrac test ## Lance tous les contrôles qualité
