@@ -6,9 +6,21 @@ export HOST_GID := $(shell id -g)
 COMPOSE := docker compose
 PROD_DOCKERFILE := docker/prod/Dockerfile
 
+# Déploiement AWS (infra/README.md)
+AWS_REGION ?= eu-west-3
+TAG ?= $(shell git rev-parse --short HEAD)
+
+# Terraform et TFLint : binaires locaux s'ils sont installés, images Docker épinglées sinon
+TERRAFORM_VERSION := 1.17.2
+TFLINT_VERSION := v0.60.0
+TF_DIRS := infra/bootstrap infra/prod
+TERRAFORM ?= $(if $(shell command -v terraform),terraform,docker run --rm -u $(HOST_UID):$(HOST_GID) -e HOME=/tmp -v $(CURDIR):/workspace -w /workspace hashicorp/terraform:$(TERRAFORM_VERSION))
+TFLINT ?= $(if $(shell command -v tflint),tflint,docker run --rm -u $(HOST_UID):$(HOST_GID) -e TFLINT_PLUGIN_DIR=/workspace/.tflint.d/plugins -v $(CURDIR)/infra:/workspace -w /workspace ghcr.io/terraform-linters/tflint:$(TFLINT_VERSION))
+
 .PHONY: help build up down sh logs install deptrac \
 	test test-unit test-integration test-functional behat \
-	phpstan cs-check cs-fix coverage qa prod-build prod-size
+	phpstan cs-check cs-fix coverage qa prod-build prod-size prod-push \
+	tf-fmt tf-validate tf-lint
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -72,4 +84,34 @@ prod-build: ## Construit les images de production (rateflow-app:prod et rateflow
 prod-size: ## Affiche la taille non compressée des images de production
 	@for image in rateflow-app:prod rateflow-web:prod; do \
 		printf '%-20s %s Mo\n' "$$image" "$$(docker/prod/image-size.sh $$image | awk '{ printf "%.1f", $$1 / 1000000 }')"; \
+	done
+
+# Lancé par un humain, avec ses identifiants AWS, une fois infra/prod appliqué (dépôts ECR créés)
+prod-push: prod-build ## Pousse les images de production dans ECR (tag : TAG, SHA git court par défaut)
+	@account=$$(aws sts get-caller-identity --query Account --output text) || exit 1; \
+	registry="$$account.dkr.ecr.$(AWS_REGION).amazonaws.com"; \
+	aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin "$$registry" || exit 1; \
+	for image in app web; do \
+		docker tag "rateflow-$$image:prod" "$$registry/rateflow-$$image:$(TAG)" \
+			&& docker push "$$registry/rateflow-$$image:$(TAG)" || exit 1; \
+	done; \
+	echo "Images poussées avec le tag $(TAG) ; déploiement : terraform apply -var image_tag=$(TAG)"
+
+tf-fmt: ## Formate le code Terraform
+	$(TERRAFORM) fmt -recursive infra
+
+tf-validate: ## Vérifie le format et valide infra/ (sans backend ni identifiants AWS)
+	$(TERRAFORM) fmt -check -recursive infra
+	@for dir in $(TF_DIRS); do \
+		echo "== $$dir"; \
+		$(TERRAFORM) -chdir=$$dir init -backend=false -input=false && \
+		$(TERRAFORM) -chdir=$$dir validate || exit 1; \
+	done
+
+tf-lint: ## Analyse infra/ avec TFLint
+	cd infra && $(TFLINT) --init
+	@# --config est relatif au répertoire de --chdir
+	@for dir in $(notdir $(TF_DIRS)); do \
+		echo "== infra/$$dir"; \
+		(cd infra && $(TFLINT) --chdir=$$dir --config=../.tflint.hcl) || exit 1; \
 	done
