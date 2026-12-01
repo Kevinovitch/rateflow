@@ -1,9 +1,47 @@
-# DBAL seul, sans ORM (RFL-20). Migrations : doctrine_migrations.yaml (RFL-23).
+# DBAL (RFL-20) et ORM avec mapping XML hors du domaine (RFL-8, docs/adr/0008-doctrine-orm-mapping-xml.md).
+# Migrations : doctrine_migrations.yaml (RFL-23).
 doctrine:
     dbal:
         url: '%env(resolve:DATABASE_URL)%'
+        # Version fixée : Doctrine ne se connecte pas pour la détecter (warmup du build de
+        # l'image de production sans base, docker/prod/Dockerfile)
+        server_version: '16'
         profiling_collect_backtrace: '%kernel.debug%'
         # Timeout de connexion court (secondes) : une base injoignable ne doit pas bloquer
         # un worker PHP ni la sonde /health (docs/adr/0004-healthcheck-sonde-de-disponibilite.md).
         options:
             !php/const PDO::ATTR_TIMEOUT: 2
+        # Types des value objects du domaine
+        types:
+            user_id: App\Infrastructure\Persistence\Doctrine\Type\UserIdType
+            email: App\Infrastructure\Persistence\Doctrine\Type\EmailType
+            hashed_password: App\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
+    orm:
+        validate_xml_mapping: true
+        naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+        auto_mapping: false
+        mappings:
+            User:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Infrastructure/Persistence/Doctrine/Mapping'
+                prefix: 'App\Domain\User'
+                alias: User
+
+when@prod:
+    doctrine:
+        orm:
+            query_cache_driver:
+                type: pool
+                pool: doctrine.system_cache_pool
+            result_cache_driver:
+                type: pool
+                pool: doctrine.result_cache_pool
+
+    framework:
+        cache:
+            pools:
+                doctrine.result_cache_pool:
+                    adapter: cache.app
+                doctrine.system_cache_pool:
+                    adapter: cache.system

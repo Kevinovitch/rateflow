@@ -77,7 +77,10 @@ COPY --from=vendor /app/vendor/ vendor/
 
 # Cache préchauffé et assets copiés au build ; le code reste à root, en lecture seule
 # pour l'utilisateur d'exécution, qui ne peut écrire que dans var/.
-RUN bin/console cache:warmup \
+# Le warmup compile la configuration Doctrine (proxys ORM) qui exige DATABASE_URL : valeur
+# factice limitée à cette commande (ni ENV ni ARG, absente de l'image). Aucune connexion
+# n'est tentée, doctrine.dbal.server_version étant fixé (config/packages/doctrine.yaml).
+RUN DATABASE_URL='postgresql://build:build@127.0.0.1:5432/build' bin/console cache:warmup \
     && bin/console assets:install public --no-interaction \
     && chown -R app:app var
 

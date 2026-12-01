@@ -13,6 +13,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0005](0005-image-de-production.md) | Image Docker de production | Accepté |
 | [0006](0006-infrastructure-terraform.md) | Infrastructure AWS décrite avec Terraform | Partiellement remplacé par [0007](0007-deploiement-continu.md) (déploiement manuel) |
 | [0007](0007-deploiement-continu.md) | Déploiement continu depuis GitHub Actions | Accepté, remplace partiellement [0006](0006-infrastructure-terraform.md) |
+| [0008](0008-doctrine-orm-mapping-xml.md) | Doctrine ORM avec mapping XML hors du domaine | Accepté |
 
 ## Mode d'emploi
 

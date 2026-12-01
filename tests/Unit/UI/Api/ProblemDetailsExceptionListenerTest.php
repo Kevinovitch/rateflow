@@ -11,7 +11,11 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Symfony\Component\HttpKernel\Exception\UnprocessableEntityHttpException;
 use Symfony\Component\HttpKernel\HttpKernelInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 final class ProblemDetailsExceptionListenerTest extends TestCase
 {
@@ -88,6 +92,35 @@ final class ProblemDetailsExceptionListenerTest extends TestCase
             'title' => 'Not Found',
             'status' => 404,
             'detail' => 'The requested resource was not found.',
+        ], json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    public function testValidationFailureListsViolationsByField(): void
+    {
+        $violations = new ConstraintViolationList([
+            new ConstraintViolation('This value is too short.', null, [], null, 'password', '1234', code: 'too-short'),
+            new ConstraintViolation('Global error.', null, [], null, '', null),
+        ]);
+
+        $event = $this->dispatch(
+            new ProblemDetailsExceptionListener(debug: false),
+            Request::create('/api/v1/register', 'POST'),
+            new UnprocessableEntityHttpException('raw message', new ValidationFailedException(null, $violations)),
+        );
+
+        $response = $event->getResponse();
+        self::assertNotNull($response);
+        self::assertSame(Response::HTTP_UNPROCESSABLE_ENTITY, $response->getStatusCode());
+        self::assertSame(ProblemDetailsExceptionListener::CONTENT_TYPE, $response->headers->get('Content-Type'));
+        self::assertSame([
+            'type' => 'about:blank',
+            'title' => 'Unprocessable Content',
+            'status' => 422,
+            'detail' => "password: This value is too short.\nGlobal error.",
+            'violations' => [
+                ['propertyPath' => 'password', 'message' => 'This value is too short.', 'code' => 'too-short'],
+                ['propertyPath' => '', 'message' => 'Global error.', 'code' => null],
+            ],
         ], json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
     }
 

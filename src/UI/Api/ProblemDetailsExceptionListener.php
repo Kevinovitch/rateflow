@@ -13,10 +13,17 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\HttpKernel\KernelEvents;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
+use Symfony\Component\Validator\Exception\ValidationFailedException;
 
 /**
  * Traduit en Problem Details (RFC 7807 / 9457) les exceptions levées sous /api/v1
- * hors des ressources API Platform (route inconnue, méthode non autorisée...).
+ * hors des ressources API Platform (route inconnue, méthode non autorisée, données invalides...).
+ *
+ * Une erreur de validation (exception HTTP dont l'exception précédente est une
+ * ValidationFailedException, comme celles de MapRequestPayload) ajoute le membre d'extension
+ * « violations », au format des erreurs de validation d'API Platform : une entrée par champ
+ * (propertyPath, message, code).
  *
  * Priorité -100 : après le log de Symfony (0) et l'écouteur d'API Platform (-96),
  * avant le rendu d'erreur HTML/JSON par défaut de Symfony (-128).
@@ -53,17 +60,21 @@ final class ProblemDetailsExceptionListener
         }
 
         $title = Response::$statusTexts[$status] ?? 'Unknown Error';
+        $problem = [
+            'type' => 'about:blank',
+            'title' => $title,
+            'status' => $status,
+            'detail' => $this->detail($exception, $status, $title),
+        ];
 
-        $response = new JsonResponse(
-            [
-                'type' => 'about:blank',
-                'title' => $title,
-                'status' => $status,
-                'detail' => $this->detail($exception, $status, $title),
-            ],
-            $status,
-            $headers,
-        );
+        $previous = $exception->getPrevious();
+        if ($exception instanceof HttpExceptionInterface && $previous instanceof ValidationFailedException) {
+            $violations = $previous->getViolations();
+            $problem['detail'] = $this->violationsDetail($violations);
+            $problem['violations'] = $this->violations($violations);
+        }
+
+        $response = new JsonResponse($problem, $status, $headers);
         $response->headers->set('Content-Type', self::CONTENT_TYPE);
 
         $event->setResponse($response);
@@ -84,6 +95,34 @@ final class ProblemDetailsExceptionListener
     {
         return $request->attributes->has('_api_resource_class')
             || $request->attributes->getBoolean('_api_respond');
+    }
+
+    private function violationsDetail(ConstraintViolationListInterface $violations): string
+    {
+        $lines = [];
+        foreach ($violations as $violation) {
+            $path = $violation->getPropertyPath();
+            $lines[] = ('' !== $path ? $path . ': ' : '') . $violation->getMessage();
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @return list<array{propertyPath: string, message: string, code: string|null}>
+     */
+    private function violations(ConstraintViolationListInterface $violations): array
+    {
+        $result = [];
+        foreach ($violations as $violation) {
+            $result[] = [
+                'propertyPath' => $violation->getPropertyPath(),
+                'message' => (string) $violation->getMessage(),
+                'code' => $violation->getCode(),
+            ];
+        }
+
+        return $result;
     }
 
     private function detail(\Throwable $exception, int $status, string $title): string

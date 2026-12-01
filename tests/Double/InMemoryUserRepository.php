@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Double;
 
 use App\Domain\User\Email;
+use App\Domain\User\Exception\EmailAlreadyUsed;
 use App\Domain\User\User;
 use App\Domain\User\UserId;
 use App\Domain\User\UserRepository;
@@ -21,6 +22,11 @@ final class InMemoryUserRepository implements UserRepository
 
     public function save(User $user): void
     {
+        $owner = $this->ofEmail($user->email());
+        if (null !== $owner && !$owner->id()->equals($user->id())) {
+            throw EmailAlreadyUsed::byAnotherUser($user->email());
+        }
+
         $this->users[$user->id()->toString()] = $user;
     }
 
@@ -38,5 +44,10 @@ final class InMemoryUserRepository implements UserRepository
         }
 
         return null;
+    }
+
+    public function existsByEmail(Email $email): bool
+    {
+        return null !== $this->ofEmail($email);
     }
 }

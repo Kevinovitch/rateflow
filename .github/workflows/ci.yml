@@ -105,6 +105,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
 
+      # Schéma de la base de test (table users, RFL-8)
+      - name: Database migrations
+        run: bin/console doctrine:migrations:migrate --no-interaction
+
       - name: Integration tests
         run: vendor/bin/phpunit --testsuite integration
 
@@ -142,6 +146,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
+
+      # Schéma de la base de test (table users, RFL-8)
+      - name: Database migrations
+        run: bin/console doctrine:migrations:migrate --no-interaction
 
       - name: Functional tests
         run: vendor/bin/phpunit --testsuite functional
