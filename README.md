@@ -25,6 +25,12 @@ Après le premier démarrage, et à chaque nouvelle migration, créer ou mettre 
 docker compose exec php bin/console doctrine:migrations:migrate
 ```
 
+## Tests
+
+Les tests tournent dans le conteneur `php` (`make test`, ou `make qa` pour l'ensemble des contrôles). Les tests d'intégration et fonctionnels utilisent une base dédiée, `rateflow_test`, sur le même serveur PostgreSQL que la base de développement `rateflow`, qu'ils ne modifient jamais (suffixe `_test` de l'environnement `test`, [config/packages/doctrine.yaml](config/packages/doctrine.yaml)).
+
+`make test-db` crée cette base si elle n'existe pas et lui applique les migrations. `make test-integration` et `make test-functional` (donc `make test` et `make qa`) l'appellent d'abord : rien à lancer à la main, même après une nouvelle migration.
+
 Routes :
 
 | Méthode | Route | Rôle | Ticket |

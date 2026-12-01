@@ -20,7 +20,7 @@ TERRAFORM ?= $(if $(shell command -v terraform),terraform,docker run --rm -u $(H
 TFLINT ?= $(if $(shell command -v tflint),tflint,docker run --rm -u $(HOST_UID):$(HOST_GID) -e TFLINT_PLUGIN_DIR=/workspace/.tflint.d/plugins -v $(CURDIR)/infra:/workspace -w /workspace ghcr.io/terraform-linters/tflint:$(TFLINT_VERSION))
 
 .PHONY: help build up down sh logs install deptrac \
-	test test-unit test-integration test-functional behat \
+	test test-db test-unit test-integration test-functional behat \
 	phpstan cs-check cs-fix coverage qa prod-build prod-size prod-push \
 	tf-fmt tf-validate tf-lint
 
@@ -53,10 +53,14 @@ test: test-unit test-integration test-functional behat ## Lance tous les tests
 test-unit: ## Lance les tests unitaires (sans les autres services)
 	$(COMPOSE) run --rm --no-deps php vendor/bin/phpunit --testsuite unit
 
-test-integration: ## Lance les tests d'intégration
+test-db: ## Crée la base de test si besoin et lui applique les migrations
+	$(COMPOSE) exec php bin/console doctrine:database:create --if-not-exists --env=test
+	$(COMPOSE) exec php bin/console doctrine:migrations:migrate --no-interaction --env=test
+
+test-integration: test-db ## Lance les tests d'intégration
 	$(COMPOSE) exec php vendor/bin/phpunit --testsuite integration
 
-test-functional: ## Lance les tests fonctionnels
+test-functional: test-db ## Lance les tests fonctionnels
 	$(COMPOSE) exec php vendor/bin/phpunit --testsuite functional
 
 behat: ## Lance les scénarios Behat

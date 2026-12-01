@@ -28,6 +28,13 @@ doctrine:
                 prefix: 'App\Domain\User'
                 alias: User
 
+# Base dédiée aux tests (RFL-42) : rateflow_test, suffixée par TEST_TOKEN sous ParaTest.
+# Les tests n'écrivent jamais dans la base de développement.
+when@test:
+    doctrine:
+        dbal:
+            dbname_suffix: '_test%env(default::TEST_TOKEN)%'
+
 when@prod:
     doctrine:
         orm:
