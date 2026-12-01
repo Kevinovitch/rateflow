@@ -95,7 +95,23 @@ run "politique_limitee_aux_ressources_rateflow" {
     error_message = "Une déclaration de la politique de déploiement vise d'autres ressources que celles de RateFlow."
   }
 
-  # Lecture limitée à la présence d'un tag : ni pull (BatchGetImage) ni liste des dépôts
+  # Push : envoi des couches et du manifeste, plus BatchGetImage (HEAD du manifeste par docker push)
+  assert {
+    condition = jsonencode(one([
+      for statement in data.aws_iam_policy_document.github_deploy.statement :
+      sort(statement.actions) if statement.sid == "EcrPush"
+      ])) == jsonencode([
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:CompleteLayerUpload",
+      "ecr:InitiateLayerUpload",
+      "ecr:PutImage",
+      "ecr:UploadLayerPart",
+    ])
+    error_message = "La déclaration EcrPush doit accorder exactement les actions du push, BatchGetImage compris."
+  }
+
+  # Présence d'un tag seulement : ni liste des dépôts ni autre lecture
   assert {
     condition = jsonencode(one([
       for statement in data.aws_iam_policy_document.github_deploy.statement :

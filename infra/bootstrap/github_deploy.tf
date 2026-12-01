@@ -83,10 +83,13 @@ data "aws_iam_policy_document" "github_deploy" {
     resources = ["*"]
   }
 
+  # BatchGetImage : docker push lit le manifeste (HEAD /v2/<dépôt>/manifests/<digest>) avant
+  # de l'écrire ; sans cette action, ECR répond 403 et le push échoue
   statement {
     sid = "EcrPush"
     actions = [
       "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
       "ecr:CompleteLayerUpload",
       "ecr:InitiateLayerUpload",
       "ecr:PutImage",
