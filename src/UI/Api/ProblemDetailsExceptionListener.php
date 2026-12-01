@@ -20,6 +20,11 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
  * Traduit en Problem Details (RFC 7807 / 9457) les exceptions levées sous /api/v1
  * hors des ressources API Platform (route inconnue, méthode non autorisée, données invalides...).
  *
+ * Le statut d'une exception qui n'est pas une exception HTTP vient de la table exception_to_status
+ * d'API Platform (config/packages/api_platform.yaml) : une seule déclaration par exception du
+ * Domain, quelle que soit la route. Comme chez API Platform, la première classe correspondante
+ * l'emporte ; sans correspondance, le statut est 500.
+ *
  * Une erreur de validation (exception HTTP dont l'exception précédente est une
  * ValidationFailedException, comme celles de MapRequestPayload) ajoute le membre d'extension
  * « violations », au format des erreurs de validation d'API Platform : une entrée par champ
@@ -37,9 +42,14 @@ final class ProblemDetailsExceptionListener
     private const string GENERIC_SERVER_ERROR_DETAIL = 'An unexpected error occurred.';
     private const string NOT_FOUND_DETAIL = 'The requested resource was not found.';
 
+    /**
+     * @param array<string, int> $exceptionToStatus classe ou interface d'exception => statut HTTP
+     */
     public function __construct(
         #[Autowire('%kernel.debug%')]
         private readonly bool $debug,
+        #[Autowire('%api_platform.exception_to_status%')]
+        private readonly array $exceptionToStatus = [],
     ) {}
 
     public function __invoke(ExceptionEvent $event): void
@@ -58,6 +68,9 @@ final class ProblemDetailsExceptionListener
             $status = $exception->getStatusCode();
             $headers = $exception->getHeaders();
         }
+
+        // La table l'emporte sur le statut d'une exception HTTP, comme chez API Platform
+        $status = $this->mappedStatus($exception) ?? $status;
 
         $title = Response::$statusTexts[$status] ?? 'Unknown Error';
         $problem = [
@@ -78,6 +91,17 @@ final class ProblemDetailsExceptionListener
         $response->headers->set('Content-Type', self::CONTENT_TYPE);
 
         $event->setResponse($response);
+    }
+
+    private function mappedStatus(\Throwable $exception): ?int
+    {
+        foreach ($this->exceptionToStatus as $class => $status) {
+            if (is_a($exception, $class)) {
+                return $status;
+            }
+        }
+
+        return null;
     }
 
     private function isApiPath(Request $request): bool

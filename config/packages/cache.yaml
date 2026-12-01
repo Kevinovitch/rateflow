@@ -14,6 +14,10 @@ framework:
         # APCu (not recommended with heavy random-write workloads as memory fragmentation can cause perf issues)
         #app: cache.adapter.apcu
 
-        # Namespaced pools use the above "app" backend by default
-        #pools:
-            #my.dedicated.cache: null
+        pools:
+            # Taux de change (RFL-12, App\Infrastructure\ExchangeRate\Cache\CachedExchangeRateProvider,
+            # docs/adr/0011-cache-des-taux-et-repli.md). L'espace de noms du pool dépend de
+            # l'environnement : les clés de test ne touchent pas celles de dev.
+            cache.exchange_rates:
+                adapter: cache.adapter.redis
+                provider: app.exchange_rates.redis

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration;
 
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
@@ -32,6 +33,28 @@ abstract class KernelServices extends KernelTestCase
         }
 
         return $service;
+    }
+
+    /**
+     * Pool de cache du conteneur de test, par identifiant de service (par exemple cache.exchange_rates).
+     */
+    public static function cachePool(string $id): CacheItemPoolInterface
+    {
+        $pool = static::getContainer()->get($id);
+
+        if (!$pool instanceof CacheItemPoolInterface) {
+            throw new \LogicException(sprintf('Service "%s" is not a cache pool.', $id));
+        }
+
+        return $pool;
+    }
+
+    /**
+     * Paramètre du conteneur de test ; démarre le kernel au besoin.
+     */
+    public static function parameter(string $name): mixed
+    {
+        return static::getContainer()->getParameter($name);
     }
 
     public static function shutdown(): void

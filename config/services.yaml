@@ -12,6 +12,16 @@ parameters:
     app.password_hasher:
         algorithm: auto
 
+    # Options de la connexion Redis du pool cache.exchange_rates (config/packages/cache.yaml). Délais courts
+    # (secondes) : par défaut, une connexion vers un Redis muet attendrait 30 s, et le taux avec elle ;
+    # ici une récupération de taux perd au plus 2 s (lecture, puis écriture des deux entrées).
+    # Connexion paresseuse, ouverte à la première commande, comme celles créées depuis un DSN.
+    app.exchange_rates.redis_options:
+        lazy: true
+        timeout: 0.5
+        read_timeout: 0.5
+        retry_interval: 0
+
 services:
     # default configuration for services in *this* file
     _defaults:
@@ -44,9 +54,17 @@ services:
     App\Domain\User\PasswordHasher: '@App\Infrastructure\Security\SymfonyPasswordHasher'
     App\Domain\Money\ExchangeRateProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider'
 
+    # Décoré par App\Infrastructure\ExchangeRate\Cache\CachedExchangeRateProvider (#[AsDecorator]) :
+    # le port résout vers le cache, qui appelle Frankfurter
     App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider:
         arguments:
             $client: '@frankfurter.client'
+
+    # Connexion du pool cache.exchange_rates, avec les options définies plus haut
+    app.exchange_rates.redis:
+        class: Redis
+        factory: ['Symfony\Component\Cache\Adapter\RedisAdapter', 'createConnection']
+        arguments: ['%env(REDIS_URL)%', '%app.exchange_rates.redis_options%']
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
