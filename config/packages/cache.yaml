@@ -18,6 +18,8 @@ framework:
             # Taux de change (RFL-12, App\Infrastructure\ExchangeRate\Cache\CachedExchangeRateProvider,
             # docs/adr/0011-cache-des-taux-et-repli.md). L'espace de noms du pool dépend de
             # l'environnement : les clés de test ne touchent pas celles de dev.
+            # Contient aussi la liste des devises (RFL-13, App\Infrastructure\ExchangeRate\Cache\CachedCurrencyCatalog,
+            # clés « currencies.* ») : mêmes données de Frankfurter, même connexion à délais courts.
             cache.exchange_rates:
                 adapter: cache.adapter.redis
                 provider: app.exchange_rates.redis

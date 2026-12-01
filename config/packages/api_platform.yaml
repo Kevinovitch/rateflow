@@ -30,6 +30,8 @@ api_platform:
         App\Domain\Money\Exception\UnsupportedCurrency: 422
         # Aucun taux, ni frais ni dernier connu (RFL-12, ADR 0011)
         App\Domain\Money\Exception\ExchangeRateUnavailable: 503
+        # Liste des devises : ni réponse de Frankfurter ni dernière liste connue (RFL-13)
+        App\Domain\Money\Exception\CurrencyCatalogUnavailable: 503
     defaults:
         stateless: true
         cache_headers:
