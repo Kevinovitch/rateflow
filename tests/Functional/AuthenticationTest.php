@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional;
 
 use App\UI\Api\AuthenticationProblemDetailsListener;
+use App\UI\Api\LogoutListener;
 use App\UI\Api\ProblemDetailsExceptionListener;
 use Doctrine\DBAL\Connection;
 use Lexik\Bundle\JWTAuthenticationBundle\Encoder\JWTEncoderInterface;
@@ -12,7 +13,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 
 /**
- * Connexion JWT et refresh token (RFL-9) : les scénarios du ticket, puis les cas de refus.
+ * Connexion JWT et refresh token (RFL-9), déconnexion (RFL-10) : les scénarios des tickets,
+ * puis les cas de refus.
  *
  * Base de test dédiée (RFL-42) : chaque test part de tables users et refresh_tokens vides.
  */
@@ -191,6 +193,102 @@ final class AuthenticationTest extends WebTestCase
         self::assertStringNotContainsString('password', $content);
     }
 
+    public function testLogoutInvalidatesRefreshToken(): void
+    {
+        $tokens = $this->login(self::EMAIL, self::PASSWORD);
+
+        $this->logout($tokens['refresh_token'], $tokens['token']);
+
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('', $this->client->getResponse()->getContent());
+        self::assertSame([], $this->storedRefreshTokens());
+
+        $this->postJson('/api/v1/token/refresh', ['refresh_token' => $tokens['refresh_token']]);
+        $this->assertUnauthorizedProblem(AuthenticationProblemDetailsListener::REFRESH_TOKEN_INVALID);
+    }
+
+    public function testLogoutWithoutAccessTokenIs401AndKeepsRefreshToken(): void
+    {
+        $tokens = $this->login(self::EMAIL, self::PASSWORD);
+
+        $this->logout($tokens['refresh_token']);
+
+        $this->assertUnauthorizedProblem(AuthenticationProblemDetailsListener::TOKEN_NOT_FOUND);
+        self::assertResponseHeaderSame('WWW-Authenticate', 'Bearer');
+        self::assertSame([$this->hashed($tokens['refresh_token'])], $this->storedRefreshTokens());
+    }
+
+    public function testLogoutWithoutRefreshTokenIs400(): void
+    {
+        $tokens = $this->login(self::EMAIL, self::PASSWORD);
+
+        $this->logout(null, $tokens['token']);
+
+        self::assertResponseStatusCodeSame(400);
+        self::assertResponseHeaderSame('Content-Type', ProblemDetailsExceptionListener::CONTENT_TYPE);
+        self::assertSame(
+            ['type' => 'about:blank', 'title' => 'Bad Request', 'status' => 400, 'detail' => LogoutListener::REFRESH_TOKEN_MISSING],
+            $this->json(),
+        );
+        self::assertCount(1, $this->storedRefreshTokens());
+    }
+
+    public function testLogoutIsIdempotentAndDoesNotRevealUnknownTokens(): void
+    {
+        $tokens = $this->login(self::EMAIL, self::PASSWORD);
+        $this->logout($tokens['refresh_token'], $tokens['token']);
+        self::assertResponseStatusCodeSame(204);
+
+        // Le même token, déjà invalidé, puis un token qui n'a jamais existé : même réponse
+        $this->logout($tokens['refresh_token'], $tokens['token']);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('', $this->client->getResponse()->getContent());
+
+        $this->logout('not-a-refresh-token', $tokens['token']);
+        self::assertResponseStatusCodeSame(204);
+        self::assertSame('', $this->client->getResponse()->getContent());
+    }
+
+    public function testLogoutKeepsOtherSessionsUsable(): void
+    {
+        $first = $this->login(self::EMAIL, self::PASSWORD);
+        $second = $this->login(self::EMAIL, self::PASSWORD);
+
+        $this->logout($first['refresh_token'], $first['token']);
+        self::assertResponseStatusCodeSame(204);
+
+        $this->postJson('/api/v1/token/refresh', ['refresh_token' => $second['refresh_token']]);
+        self::assertResponseStatusCodeSame(200);
+    }
+
+    public function testLogoutCannotInvalidateAnotherUsersRefreshToken(): void
+    {
+        $alice = $this->login(self::EMAIL, self::PASSWORD);
+        $this->postJson('/api/v1/register', ['email' => 'bob@example.com', 'password' => self::PASSWORD]);
+        self::assertResponseStatusCodeSame(201);
+        $bob = $this->login('bob@example.com', self::PASSWORD);
+
+        // Même 204 qu'un token inconnu, mais le token d'Alice reste valable
+        $this->logout($alice['refresh_token'], $bob['token']);
+        self::assertResponseStatusCodeSame(204);
+
+        $this->postJson('/api/v1/token/refresh', ['refresh_token' => $alice['refresh_token']]);
+        self::assertResponseStatusCodeSame(200);
+    }
+
+    public function testLogoutOnlyAcceptsPost(): void
+    {
+        $tokens = $this->login(self::EMAIL, self::PASSWORD);
+
+        $this->client->request('GET', '/api/v1/logout', server: [
+            'HTTP_ACCEPT' => 'application/json',
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $tokens['token'],
+        ]);
+
+        self::assertResponseStatusCodeSame(405);
+        self::assertCount(1, $this->storedRefreshTokens());
+    }
+
     public function testPublicRoutesNeedNoToken(): void
     {
         $this->client->request('GET', '/api/v1/docs.jsonopenapi');
@@ -274,6 +372,21 @@ final class AuthenticationTest extends WebTestCase
             $uri,
             server: ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'],
             content: json_encode((object) $payload, \JSON_THROW_ON_ERROR),
+        );
+    }
+
+    private function logout(?string $refreshToken, ?string $accessToken = null): void
+    {
+        $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
+        if (null !== $accessToken) {
+            $server['HTTP_AUTHORIZATION'] = 'Bearer ' . $accessToken;
+        }
+
+        $this->client->request(
+            'POST',
+            '/api/v1/logout',
+            server: $server,
+            content: json_encode(null !== $refreshToken ? ['refresh_token' => $refreshToken] : new \stdClass(), \JSON_THROW_ON_ERROR),
         );
     }
 
