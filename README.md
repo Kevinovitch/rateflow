@@ -112,6 +112,16 @@ Statuts couverts à terme :
 | 429 | Limite de requêtes dépassée | RFL-19 |
 | 503 | Fournisseur de taux (Frankfurter) indisponible | RFL-11 |
 
+## Taux de change
+
+Les taux viennent de l'API [Frankfurter](https://frankfurter.dev) (taux de référence de la BCE), via le client HTTP `frankfurter.client` ([config/packages/framework.yaml](config/packages/framework.yaml)) : 2 s d'inactivité au plus, 5 s au total, sans nouvelle tentative.
+
+| Variable | Rôle | Valeur par défaut |
+|---|---|---|
+| `FRANKFURTER_BASE_URI` | URL de base de l'API, barre finale comprise | `https://api.frankfurter.dev/v1/` (`.env`, et `docker/prod/env.local.php` en production) |
+
+En test, aucun client HTTP n'appelle le réseau : les réponses sont simulées (`framework.http_client.mock_response_factory`).
+
 ## Décisions d'architecture
 
 Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/adr/) : architecture hexagonale et DDD léger, usage de brick/money dans le domaine…
