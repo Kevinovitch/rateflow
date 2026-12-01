@@ -34,7 +34,7 @@ override_data {
 }
 
 variables {
-  github_repository = "Kevinovitch/rateflow"
+  github_oidc_sub_prefix = "repo:Kevinovitch@28735317/rateflow@1476448222"
 }
 
 run "role_assumable_uniquement_par_l_environnement_production_du_depot" {
@@ -59,7 +59,7 @@ run "role_assumable_uniquement_par_l_environnement_production_du_depot" {
       condition.variable => sort(condition.values)
       }) == jsonencode({
       "token.actions.githubusercontent.com:aud" = ["sts.amazonaws.com"]
-      "token.actions.githubusercontent.com:sub" = ["repo:Kevinovitch/rateflow:environment:production"]
+      "token.actions.githubusercontent.com:sub" = ["repo:Kevinovitch@28735317/rateflow@1476448222:environment:production"]
     })
     error_message = "La confiance doit être limitée à l'audience STS et à l'environnement production du dépôt."
   }
@@ -115,12 +115,24 @@ run "politique_limitee_aux_ressources_rateflow" {
   }
 }
 
-run "depot_github_au_format_proprietaire_depot" {
+# Ancien format, sans identifiants : refusé par GitHub quand les sujets immuables sont actifs
+run "prefixe_sans_identifiants_refuse" {
   command = plan
 
   variables {
-    github_repository = "rateflow"
+    github_oidc_sub_prefix = "repo:Kevinovitch/rateflow"
   }
 
-  expect_failures = [var.github_repository]
+  expect_failures = [var.github_oidc_sub_prefix]
+}
+
+# Le préfixe s'arrête au dépôt : le suffixe :environment:production est ajouté par le rôle
+run "prefixe_avec_suffixe_refuse" {
+  command = plan
+
+  variables {
+    github_oidc_sub_prefix = "repo:Kevinovitch@28735317/rateflow@1476448222:environment:production"
+  }
+
+  expect_failures = [var.github_oidc_sub_prefix]
 }

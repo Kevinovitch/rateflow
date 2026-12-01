@@ -5,13 +5,16 @@
 # Les ressources de prod visées par la politique n'existent pas forcément : leurs ARN sont
 # construits à partir du compte, de la région et des noms (var.name, comme dans infra/prod).
 
-variable "github_repository" {
-  description = "Dépôt GitHub autorisé à déployer, au format propriétaire/dépôt"
+# Le dépôt utilise les sujets OIDC immuables de GitHub : le sub désigne le propriétaire et le
+# dépôt par leur nom ET leur identifiant numérique. Valeur : champ sub_claim_prefix de
+#   gh api repos/<propriétaire>/<dépôt>/actions/oidc/customization/sub
+variable "github_oidc_sub_prefix" {
+  description = "Préfixe immuable du claim sub OIDC du dépôt autorisé à déployer (repo:<propriétaire>@<id>/<dépôt>@<id>)"
   type        = string
 
   validation {
-    condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))
-    error_message = "github_repository doit être au format propriétaire/dépôt."
+    condition     = can(regex("^repo:[A-Za-z0-9-]+@[0-9]+/[A-Za-z0-9_.-]+@[0-9]+$", var.github_oidc_sub_prefix))
+    error_message = "github_oidc_sub_prefix doit être au format repo:<propriétaire>@<id>/<dépôt>@<id> (champ sub_claim_prefix de l'API GitHub)."
   }
 }
 
@@ -39,8 +42,8 @@ resource "aws_iam_openid_connect_provider" "github" {
   # Pas de thumbprint_list : AWS valide le certificat de GitHub par ses propres autorités
 }
 
-# Un job qui déclare un environnement reçoit le sub repo:<dépôt>:environment:<nom>, et non
-# repo:<dépôt>:ref:refs/heads/main : la restriction à main est portée par l'environnement
+# Un job qui déclare un environnement reçoit le sub <préfixe>:environment:<nom>, et non
+# <préfixe>:ref:refs/heads/main : la restriction à main est portée par l'environnement
 # GitHub (règle de branche de déploiement), voir infra/README.md.
 data "aws_iam_policy_document" "github_deploy_assume" {
   statement {
@@ -60,7 +63,7 @@ data "aws_iam_policy_document" "github_deploy_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.github_environment}"]
+      values   = ["${var.github_oidc_sub_prefix}:environment:${var.github_environment}"]
     }
   }
 }

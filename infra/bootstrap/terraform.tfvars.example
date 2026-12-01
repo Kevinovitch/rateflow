@@ -1,4 +1,8 @@
 # Copier en terraform.tfvars (gitignoré) avant terraform apply :
 #   cp infra/bootstrap/terraform.tfvars.example infra/bootstrap/terraform.tfvars
-# Valeur détectée depuis git remote get-url origin.
-github_repository = "Kevinovitch/rateflow"
+#
+# Préfixe immuable du claim sub OIDC (ADR 0007) : propriétaire et dépôt avec leurs identifiants
+# numériques. À relire avant chaque apply, il change si le dépôt est recréé ou transféré :
+#   gh api repos/<propriétaire>/<dépôt>/actions/oidc/customization/sub --jq .sub_claim_prefix
+# (la réponse doit aussi contenir "use_immutable_subject": true).
+github_oidc_sub_prefix = "repo:Kevinovitch@28735317/rateflow@1476448222"
