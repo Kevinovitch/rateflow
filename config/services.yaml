@@ -48,15 +48,25 @@ services:
     _instanceof:
         App\Application\Health\HealthCheck:
             tags: ['app.health_check']
+        # Handlers des queries, sur le bus synchrone query.bus (config/packages/messenger.yaml,
+        # docs/adr/0012-messenger-bus-de-queries.md) ; la query traitée est le type de __invoke()
+        App\Application\Bus\QueryHandler:
+            tags: [{ name: messenger.message_handler, bus: query.bus }]
 
     # Ports du Domain (exclu ci-dessus, donc sans alias automatique) : adaptateur de chacun
     App\Domain\User\UserRepository: '@App\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
     App\Domain\User\PasswordHasher: '@App\Infrastructure\Security\SymfonyPasswordHasher'
     App\Domain\Money\ExchangeRateProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider'
+    App\Domain\Money\CurrencyCatalog: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog'
 
     # Décoré par App\Infrastructure\ExchangeRate\Cache\CachedExchangeRateProvider (#[AsDecorator]) :
     # le port résout vers le cache, qui appelle Frankfurter
     App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider:
+        arguments:
+            $client: '@frankfurter.client'
+
+    # Décoré par App\Infrastructure\ExchangeRate\Cache\CachedCurrencyCatalog (#[AsDecorator], RFL-13)
+    App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog:
         arguments:
             $client: '@frankfurter.client'
 

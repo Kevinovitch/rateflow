@@ -43,6 +43,7 @@ Routes :
 | `POST` | `/api/v1/token/refresh` | Nouvel access token (`{"refresh_token": "..."}`) : `200` avec `token` et un nouveau `refresh_token`, l'ancien étant invalidé | RFL-9 |
 | `POST` | `/api/v1/logout` | Déconnexion (access token et `{"refresh_token": "..."}`) : `204`, le refresh token est invalidé ; `204` aussi s'il est inconnu ou déjà invalidé, `400` s'il manque | RFL-10 |
 | `GET` | `/api/v1/me` | Utilisateur connecté : `200` avec `id` et `email` | RFL-9 |
+| `GET` | `/api/v1/currencies` | Devises proposées à la conversion, triées par code : `200` avec une collection JSON-LD dont chaque membre a un `code` et un `name`, sans pagination. Paramètre facultatif `search` (voir [Liste des devises](#liste-des-devises)) | RFL-13 |
 
 ## Authentification
 
@@ -112,6 +113,8 @@ Statuts couverts à terme :
 | 429 | Limite de requêtes dépassée | RFL-19 |
 | 422 | Devise non cotée par le fournisseur de taux (`UnsupportedCurrency`) | RFL-12 |
 | 503 | Aucun taux disponible : Frankfurter indisponible et aucun dernier taux connu (`ExchangeRateUnavailable`) | RFL-11, RFL-12 |
+| 422 | Paramètre `search` de la liste des devises de plus de 50 caractères | RFL-13 |
+| 503 | Liste des devises indisponible : Frankfurter indisponible et aucune dernière liste connue (`CurrencyCatalogUnavailable`) | RFL-13 |
 
 ## Taux de change
 
@@ -132,11 +135,40 @@ Les taux passent par un cache Redis, le pool `cache.exchange_rates` ([config/pac
 
 Si Frankfurter est indisponible et qu'aucun dernier taux n'est connu, la réponse est une 503 Problem Details. Une devise que Frankfurter ne cote pas n'est jamais servie depuis le cache ni mise en cache. Seules des chaînes sont stockées (devises, taux exact, date). Une panne de Redis n'empêche pas d'obtenir un taux : le cache se comporte comme s'il était vide, et la connexion abandonne après 0,5 s.
 
-Pour vider le cache des taux : `docker compose exec php bin/console cache:pool:clear cache.exchange_rates`.
+Pour vider le cache des taux (et celui de la liste des devises, dans le même pool) : `docker compose exec php bin/console cache:pool:clear cache.exchange_rates`.
+
+### Liste des devises
+
+`GET /api/v1/currencies` (access token requis) renvoie les devises cotées par Frankfurter (`GET /v1/currencies`), triées par code, au format JSON-LD d'API Platform :
+
+```bash
+curl -s 'http://localhost:8080/api/v1/currencies?search=dol' -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{
+    "@context": "/api/v1/contexts/Currency",
+    "@id": "/api/v1/currencies",
+    "@type": "Collection",
+    "totalItems": 6,
+    "member": [
+        {"@type": "Currency", "code": "AUD", "name": "Australian Dollar"},
+        {"@type": "Currency", "code": "CAD", "name": "Canadian Dollar"}
+    ]
+}
+```
+
+(extrait : `member` contient ici les six devises dont le nom contient « dollar »)
+
+- `search` (facultatif) : texte cherché dans le code ou le nom, sans tenir compte de la casse ni des blancs qui l'entourent (`dol`, `usd`, `króna`…). Absent ou vide : toutes les devises. Plus de 50 caractères, ou valeur qui n'est pas une chaîne : `422` Problem Details avec une violation ciblant `search`.
+- La liste passe par le même pool Redis que les taux, en deux entrées : **fraîche** pendant 24 h (Frankfurter n'est pas appelé), **dernière connue** pendant 7 jours, servie seulement si Frankfurter est indisponible. Sans l'une ni l'autre : `503` Problem Details.
+- Les noms sont ceux de Frankfurter, en anglais. Une devise que le domaine ne reconnaît pas comme en circulation (ISO 4217) est écartée.
+
+La requête passe par le bus de queries synchrone de Symfony Messenger (`query.bus`, [ADR 0012](docs/adr/0012-messenger-bus-de-queries.md)).
 
 ## Décisions d'architecture
 
-Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/adr/) : architecture hexagonale et DDD léger, usage de brick/money dans le domaine…
+Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/adr/) : architecture hexagonale et DDD léger, usage de brick/money dans le domaine, bus de queries Messenger…
 
 ## Intégration continue
 

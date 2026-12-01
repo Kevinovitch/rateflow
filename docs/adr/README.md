@@ -17,6 +17,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0009](0009-jwt-sans-etat-refresh-token.md) | Authentification JWT sans état et refresh token à usage unique | Accepté |
 | [0010](0010-precision-des-taux-de-change.md) | Précision des taux de change | Accepté |
 | [0011](0011-cache-des-taux-et-repli.md) | Cache des taux de change et repli sur le dernier taux connu | Accepté |
+| [0012](0012-messenger-bus-de-queries.md) | Symfony Messenger et bus de queries synchrone | Accepté |
 
 ## Mode d'emploi
 
