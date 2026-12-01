@@ -14,7 +14,7 @@ resource "aws_security_group" "alb" {
 
 resource "aws_security_group" "tasks" {
   name        = "${var.name}-tasks"
-  description = "Taches ECS RateFlow : 8080 depuis l'ALB uniquement"
+  description = "Taches ECS RateFlow : 8080 depuis ALB uniquement"
   vpc_id      = aws_vpc.main.id
 
   tags = {
