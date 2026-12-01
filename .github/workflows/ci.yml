@@ -284,6 +284,10 @@ jobs:
             echo '::endgroup::'
           done
 
+      # Plan sur un fournisseur simulé (infra/prod/tests), sans identifiant AWS
+      - name: Terraform test
+        run: terraform -chdir=prod test
+
       - name: TFLint
         env:
           # Téléchargement du plugin AWS sans atteindre la limite anonyme de l'API GitHub
