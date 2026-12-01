@@ -8,8 +8,23 @@ framework:
     #esi: true
     #fragments: true
 
+    http_client:
+        scoped_clients:
+            # Taux de change (RFL-11, App\Infrastructure\ExchangeRate\Frankfurter).
+            # Pas de retry : le repli en cas d'indisponibilité relève de RFL-12.
+            frankfurter.client:
+                base_uri: '%env(FRANKFURTER_BASE_URI)%'
+                # Inactivité maximale, puis durée totale maximale de la requête (secondes)
+                timeout: 2
+                max_duration: 5
+                headers:
+                    Accept: 'application/json'
+
 when@test:
     framework:
         test: true
         session:
             storage_factory_id: session.storage.factory.mock_file
+        # Aucun appel réseau en test : tout client HTTP répond par App\Tests\Double\HttpResponses
+        http_client:
+            mock_response_factory: App\Tests\Double\HttpResponses

@@ -30,6 +30,8 @@ services:
             # Entité Doctrine et enveloppe du User créée par le UserProvider : pas des services
             - '../src/Infrastructure/Security/RefreshToken.php'
             - '../src/Infrastructure/Security/SecurityUser.php'
+            # DTO de réponse de Frankfurter, créé par l'adaptateur
+            - '../src/Infrastructure/ExchangeRate/Frankfurter/LatestRatesResponse.php'
 
     # Les sondes de /health (App\UI\Http\HealthController) : l'Application ne porte
     # aucun attribut Symfony, l'étiquette est posée ici
@@ -40,6 +42,11 @@ services:
     # Ports du Domain (exclu ci-dessus, donc sans alias automatique) : adaptateur de chacun
     App\Domain\User\UserRepository: '@App\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
     App\Domain\User\PasswordHasher: '@App\Infrastructure\Security\SymfonyPasswordHasher'
+    App\Domain\Money\ExchangeRateProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider'
+
+    App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider:
+        arguments:
+            $client: '@frankfurter.client'
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
@@ -62,3 +69,14 @@ when@test:
         App\Tests\Behat\:
             resource: '../tests/Behat/'
             exclude: '../tests/Behat/bootstrap.php'
+
+        # Réponses de tous les clients HTTP en test (framework.http_client.mock_response_factory) ;
+        # public pour que les tests choisissent la réponse et lisent la requête reçue
+        App\Tests\Double\HttpResponses:
+            public: true
+
+        # Aucun service ne consomme encore le port (RFL-14) : le conteneur supprimerait l'alias,
+        # public ici pour que les tests d'intégration vérifient son câblage
+        App\Domain\Money\ExchangeRateProvider:
+            alias: App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider
+            public: true

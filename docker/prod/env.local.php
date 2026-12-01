@@ -9,4 +9,5 @@ return [
     'APP_DEBUG' => '0',
     'APP_SHARE_DIR' => 'var/share',
     'DEFAULT_URI' => 'http://localhost',
+    'FRANKFURTER_BASE_URI' => 'https://api.frankfurter.dev/v1/',
 ];
