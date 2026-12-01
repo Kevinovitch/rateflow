@@ -11,6 +11,7 @@
         "api-platform/core": "^4",
         "brick/money": "^0.15.2",
         "doctrine/doctrine-bundle": "^2.19",
+        "doctrine/doctrine-migrations-bundle": "^3.7",
         "symfony/asset": "7.4.*",
         "symfony/console": "7.4.*",
         "symfony/dotenv": "7.4.*",

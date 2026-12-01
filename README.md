@@ -63,6 +63,10 @@ Le workflow GitHub Actions [CI](.github/workflows/ci.yml) s'exécute sur chaque 
 
 Chaque job ne démarre que si le précédent a réussi. Le job `terraform` (format, validation et TFLint du code d'infrastructure, sans identifiant AWS) tourne en parallèle, indépendamment des autres.
 
+Sur un push vers `main`, le job `deploy` déploie ensuite la nouvelle version sur AWS (environnement GitHub `production`, identifiants temporaires par OIDC, aucune clé stockée) : voir [Déploiement](#déploiement).
+
 ## Déploiement
 
 L'infrastructure AWS (ECS Fargate, ALB, RDS PostgreSQL, ElastiCache Redis) est décrite avec Terraform dans [infra/](infra/README.md), qui détaille l'ordre des commandes, la vérification et la destruction de l'environnement, ainsi que son coût.
+
+Une fois l'environnement créé, chaque commit sur `main` est déployé automatiquement : images poussées dans ECR, migrations dans une tâche ponctuelle, mise à jour du service ECS, puis vérification de `/health` ([ADR 0007](docs/adr/0007-deploiement-continu.md)). Si l'environnement est détruit, le déploiement est ignoré.

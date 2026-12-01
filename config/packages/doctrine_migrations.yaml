@@ -1,0 +1,7 @@
+# Migrations du schéma, appliquées par le déploiement continu dans une tâche ECS ponctuelle,
+# avant la mise à jour du service (RFL-23, docs/adr/0007-deploiement-continu.md).
+doctrine_migrations:
+    migrations_paths:
+        # Espace de noms distinct de App\ : les classes de migration ne sont pas autoloadées
+        'DoctrineMigrations': '%kernel.project_dir%/migrations'
+    enable_profiler: false

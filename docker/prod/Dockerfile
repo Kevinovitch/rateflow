@@ -69,6 +69,8 @@ COPY docker/prod/env.local.php .env.local.php
 COPY composer.json ./
 COPY bin/ bin/
 COPY config/ config/
+# Lues par doctrine:migrations:migrate, lancée en tâche ponctuelle avant chaque déploiement (ADR 0007)
+COPY migrations/ migrations/
 COPY public/ public/
 COPY src/ src/
 COPY --from=vendor /app/vendor/ vendor/

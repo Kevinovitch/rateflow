@@ -1,0 +1,4 @@
+# Copier en terraform.tfvars (gitignoré) avant terraform apply :
+#   cp infra/bootstrap/terraform.tfvars.example infra/bootstrap/terraform.tfvars
+# Valeur détectée depuis git remote get-url origin.
+github_repository = "Kevinovitch/rateflow"

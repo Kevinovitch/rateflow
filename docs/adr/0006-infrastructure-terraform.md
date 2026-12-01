@@ -2,7 +2,7 @@
 
 ## Statut
 
-Accepté (RFL-5, appliqué à RFL-22).
+Accepté (RFL-5, appliqué à RFL-22). Partiellement remplacé par [0007](0007-deploiement-continu.md) (déploiement manuel).
 
 ## Contexte
 

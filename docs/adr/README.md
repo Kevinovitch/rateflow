@@ -11,7 +11,8 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0003](0003-ports-et-doublures-en-memoire.md) | Ports du domaine et doublures en mémoire | Accepté, remplace partiellement [0001](0001-architecture-hexagonale-ddd-leger.md) |
 | [0004](0004-healthcheck-sonde-de-disponibilite.md) | Healthcheck : une sonde de disponibilité | Accepté |
 | [0005](0005-image-de-production.md) | Image Docker de production | Accepté |
-| [0006](0006-infrastructure-terraform.md) | Infrastructure AWS décrite avec Terraform | Accepté |
+| [0006](0006-infrastructure-terraform.md) | Infrastructure AWS décrite avec Terraform | Partiellement remplacé par [0007](0007-deploiement-continu.md) (déploiement manuel) |
+| [0007](0007-deploiement-continu.md) | Déploiement continu depuis GitHub Actions | Accepté, remplace partiellement [0006](0006-infrastructure-terraform.md) |
 
 ## Mode d'emploi
 
