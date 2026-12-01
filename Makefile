@@ -9,6 +9,8 @@ PROD_DOCKERFILE := docker/prod/Dockerfile
 # Déploiement AWS (infra/README.md)
 AWS_REGION ?= eu-west-3
 TAG ?= $(shell git rev-parse --short HEAD)
+# Images poussées par prod-push (deploy.sh n'y met que celles absentes d'ECR)
+PROD_IMAGES ?= app web
 
 # Terraform et TFLint : binaires locaux s'ils sont installés, images Docker épinglées sinon
 TERRAFORM_VERSION := 1.17.2
@@ -86,16 +88,17 @@ prod-size: ## Affiche la taille non compressée des images de production
 		printf '%-20s %s Mo\n' "$$image" "$$(docker/prod/image-size.sh $$image | awk '{ printf "%.1f", $$1 / 1000000 }')"; \
 	done
 
-# Lancé par un humain, avec ses identifiants AWS, une fois infra/prod appliqué (dépôts ECR créés)
+# Lancé par le déploiement continu (infra/scripts/deploy.sh, rôle OIDC) ou par un humain avec ses
+# identifiants AWS, une fois infra/prod appliqué (dépôts ECR créés)
 prod-push: prod-build ## Pousse les images de production dans ECR (tag : TAG, SHA git court par défaut)
 	@account=$$(aws sts get-caller-identity --query Account --output text) || exit 1; \
 	registry="$$account.dkr.ecr.$(AWS_REGION).amazonaws.com"; \
 	aws ecr get-login-password --region $(AWS_REGION) | docker login --username AWS --password-stdin "$$registry" || exit 1; \
-	for image in app web; do \
+	for image in $(PROD_IMAGES); do \
 		docker tag "rateflow-$$image:prod" "$$registry/rateflow-$$image:$(TAG)" \
 			&& docker push "$$registry/rateflow-$$image:$(TAG)" || exit 1; \
 	done; \
-	echo "Images poussées avec le tag $(TAG) ; déploiement : terraform apply -var image_tag=$(TAG)"
+	echo "Images poussées avec le tag $(TAG)"
 
 tf-fmt: ## Formate le code Terraform
 	$(TERRAFORM) fmt -recursive infra
@@ -107,7 +110,10 @@ tf-validate: ## Vérifie le format et valide infra/ (sans backend ni identifiant
 		$(TERRAFORM) -chdir=$$dir init -backend=false -input=false && \
 		$(TERRAFORM) -chdir=$$dir validate || exit 1; \
 	done
-	$(TERRAFORM) -chdir=infra/prod test
+	@for dir in $(TF_DIRS); do \
+		echo "== test $$dir"; \
+		$(TERRAFORM) -chdir=$$dir test || exit 1; \
+	done
 
 tf-lint: ## Analyse infra/ avec TFLint
 	cd infra && $(TFLINT) --init

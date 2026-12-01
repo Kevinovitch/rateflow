@@ -8,7 +8,8 @@ Environnement de démonstration de RateFlow sur AWS (`eu-west-3`, Paris) : ECS F
 
 | Répertoire | Rôle | État |
 |---|---|---|
-| `bootstrap/` | Bucket S3 de l'état (versionné, chiffré, privé, `prevent_destroy`) et table DynamoDB de verrouillage | Local, gitignoré ; appliqué une fois par compte |
+| `bootstrap/` | Bucket S3 de l'état (versionné, chiffré, privé, `prevent_destroy`), table DynamoDB de verrouillage, fournisseur OIDC GitHub et rôle de déploiement continu `rateflow-github-deploy` | Local, gitignoré ; appliqué une fois par compte, conservé entre les démos |
+| `scripts/deploy.sh` | Déploiement continu (job CI `deploy`, [ADR 0007](../docs/adr/0007-deploiement-continu.md)) | |
 | `prod/` | Réseau, ECR, ALB, ECS, RDS, ElastiCache, secrets, journaux : un fichier par domaine | Distant (S3 + DynamoDB) |
 
 ```
@@ -29,12 +30,19 @@ Internet ─80─▶ ALB (sous-réseaux publics) ─8080─▶ tâche Fargate (s
 
 Toutes les commandes partent de la racine du dépôt.
 
-**1. Socle de l'état** (une seule fois par compte)
+**1. Socle** (une seule fois par compte) : état distant, fournisseur OIDC GitHub et rôle de déploiement. `github_repository` (dépôt autorisé à déployer) n'a pas de valeur par défaut : elle vient de `terraform.tfvars`, gitignoré.
 
 ```bash
+cp infra/bootstrap/terraform.tfvars.example infra/bootstrap/terraform.tfvars   # vérifier le dépôt
 terraform -chdir=infra/bootstrap init
 terraform -chdir=infra/bootstrap apply
+terraform -chdir=infra/bootstrap output -raw deploy_role_arn
 ```
+
+Puis, dans GitHub (*Settings → Environments*), créer l'environnement **`production`** :
+
+- *Deployment branches and tags* : **Selected branches and tags**, règle `main` seulement. Le rôle fait confiance au sub `repo:<dépôt>:environment:production` : c'est cette règle qui réserve le déploiement à `main` ;
+- *Environment variables* : `AWS_DEPLOY_ROLE_ARN` = la sortie `deploy_role_arn` ci-dessus. C'est une variable, pas un secret : l'ARN ne donne aucun droit sans jeton OIDC du dépôt.
 
 **2. Initialisation de prod** : le nom du bucket (qui contient l'ID de compte) est fourni à l'init, jamais versionné.
 
@@ -72,7 +80,18 @@ Réponse attendue : `200` et `{"status":"ok","checks":{"database":"ok","redis":"
 aws logs tail /ecs/rateflow/app --region eu-west-3 --since 15m
 ```
 
-Une nouvelle version se déploie de la même façon : nouveau commit, `make prod-push`, puis `terraform apply -var image_tag=<nouveau SHA>`. Si les nouvelles tâches ne deviennent pas saines, le *circuit breaker* revient à la révision précédente.
+### Nouvelles versions : déploiement continu
+
+Une fois l'environnement créé, chaque push sur `main` est déployé par le job CI `deploy` après les tests `unit`, `integration`, `functional` et le contrôle de l'image `image` ([ADR 0007](../docs/adr/0007-deploiement-continu.md), étapes dans [`scripts/deploy.sh`](scripts/deploy.sh)) :
+
+1. images poussées avec le tag SHA court (`make prod-push`), sauf si elles existent déjà dans ECR : une relance du job ne reconstruit ni ne repousse rien (message « build et push ignorés ») ;
+2. nouvelle révision de la définition de tâche, copiée de celle en service, images remplacées ;
+3. migrations Doctrine dans une tâche ponctuelle de cette révision : en cas d'échec, le service n'est pas touché ;
+4. mise à jour du service, attente de sa stabilité, puis `GET /health` sur l'ALB (200 attendu).
+
+Si les nouvelles tâches ne deviennent pas saines, le *circuit breaker* revient à la révision précédente et le job échoue. Environnement détruit : le job affiche l'avertissement « environnement détruit, déploiement ignoré » et réussit.
+
+Le service ignore désormais `task_definition` côté Terraform (`ignore_changes`) : **`terraform apply -var image_tag=...` ne déploie plus**, il ne ramène pas non plus une image plus ancienne. Une modification de la définition de tâche faite dans Terraform (variables, secrets, CPU, mémoire) n'est pas reprise par le déploiement suivant, qui copie la révision en service : la basculer à la main avec `aws ecs update-service --task-definition <révision Terraform>`, puis pousser un commit pour revenir aux images courantes. `make prod-push` puis `scripts/deploy.sh` restent utilisables à la main, avec des identifiants AWS suffisants.
 
 **6. Destruction** (après chaque démo)
 
@@ -90,7 +109,7 @@ make tf-validate   # fmt -check, puis init -backend=false et validate sur bootst
 make tf-lint       # TFLint (règles Terraform recommandées et règles AWS)
 ```
 
-Le job CI `terraform` exécute les mêmes contrôles, sans identifiant AWS. Les versions des fournisseurs sont figées par les `.terraform.lock.hcl` (versionnés, empreintes pour Linux, macOS et Windows).
+`make tf-validate` lance aussi `terraform test` sur `bootstrap` (rôle de déploiement) et `prod` (descriptions des security groups), sur un fournisseur simulé. Le job CI `terraform` exécute les mêmes contrôles, sans identifiant AWS. Les versions des fournisseurs sont figées par les `.terraform.lock.hcl` (versionnés, empreintes pour Linux, macOS et Windows).
 
 ## Coût mensuel estimé
 

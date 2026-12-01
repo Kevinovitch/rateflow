@@ -1,4 +1,4 @@
-# DBAL seul : pas d'ORM ni de migrations à ce stade (RFL-20).
+# DBAL seul, sans ORM (RFL-20). Migrations : doctrine_migrations.yaml (RFL-23).
 doctrine:
     dbal:
         url: '%env(resolve:DATABASE_URL)%'

@@ -6,9 +6,11 @@ on:
   push:
     branches: [main]
 
+# Une nouvelle exécution annule la précédente sur une pull request, jamais sur main :
+# l'annulation interromprait un déploiement en cours (migrations, mise à jour du service).
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -284,9 +286,14 @@ jobs:
             echo '::endgroup::'
           done
 
-      # Plan sur un fournisseur simulé (infra/prod/tests), sans identifiant AWS
+      # Plans sur un fournisseur simulé (infra/*/tests), sans identifiant AWS
       - name: Terraform test
-        run: terraform -chdir=prod test
+        run: |
+          for dir in bootstrap prod; do
+            echo "::group::$dir"
+            terraform -chdir="$dir" test
+            echo '::endgroup::'
+          done
 
       - name: TFLint
         env:
@@ -299,3 +306,31 @@ jobs:
             tflint --chdir="$dir" --config=../.tflint.hcl
             echo '::endgroup::'
           done
+
+  # Déploiement continu (ADR 0007) : après les trois suites de tests et le contrôle de l'image de
+  # production (taille, smoke test), sur push vers main uniquement.
+  # Identifiants AWS temporaires par OIDC (rôle rateflow-github-deploy, infra/bootstrap), aucune clé
+  # stockée. Environnement détruit : avertissement et succès. Étapes détaillées : infra/scripts/deploy.sh.
+  deploy:
+    name: deploy
+    needs: [unit, integration, functional, image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    # Un déploiement à la fois, jamais interrompu par le suivant
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-west-3
+
+      - name: Deploy
+        run: infra/scripts/deploy.sh

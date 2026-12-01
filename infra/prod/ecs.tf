@@ -179,6 +179,12 @@ resource "aws_ecs_service" "main" {
     rollback = true
   }
 
+  # La révision en service est choisie par le déploiement continu (ADR 0007) : sans cela,
+  # terraform apply ramènerait la révision portant var.image_tag, donc une image plus ancienne.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+
   # Le target group doit être rattaché à l'ALB avant la création du service
   depends_on = [aws_lb_listener.http, aws_iam_role_policy.execution]
 }
