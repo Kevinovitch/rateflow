@@ -30,10 +30,11 @@ Internet ─80─▶ ALB (sous-réseaux publics) ─8080─▶ tâche Fargate (s
 
 Toutes les commandes partent de la racine du dépôt.
 
-**1. Socle** (une seule fois par compte) : état distant, fournisseur OIDC GitHub et rôle de déploiement. `github_repository` (dépôt autorisé à déployer) n'a pas de valeur par défaut : elle vient de `terraform.tfvars`, gitignoré.
+**1. Socle** (une seule fois par compte) : état distant, fournisseur OIDC GitHub et rôle de déploiement. `github_oidc_sub_prefix` (préfixe immuable du claim sub OIDC du dépôt autorisé à déployer, `repo:<propriétaire>@<id>/<dépôt>@<id>`) n'a pas de valeur par défaut : elle vient de `terraform.tfvars`, gitignoré. Le dépôt utilise les sujets OIDC immuables de GitHub ([ADR 0007](../docs/adr/0007-deploiement-continu.md)) : la valeur est le champ `sub_claim_prefix` renvoyé par l'API, à vérifier avant l'apply.
 
 ```bash
-cp infra/bootstrap/terraform.tfvars.example infra/bootstrap/terraform.tfvars   # vérifier le dépôt
+gh api repos/Kevinovitch/rateflow/actions/oidc/customization/sub   # use_immutable_subject: true, sub_claim_prefix
+cp infra/bootstrap/terraform.tfvars.example infra/bootstrap/terraform.tfvars   # reporter sub_claim_prefix
 terraform -chdir=infra/bootstrap init
 terraform -chdir=infra/bootstrap apply
 terraform -chdir=infra/bootstrap output -raw deploy_role_arn
@@ -41,7 +42,7 @@ terraform -chdir=infra/bootstrap output -raw deploy_role_arn
 
 Puis, dans GitHub (*Settings → Environments*), créer l'environnement **`production`** :
 
-- *Deployment branches and tags* : **Selected branches and tags**, règle `main` seulement. Le rôle fait confiance au sub `repo:<dépôt>:environment:production` : c'est cette règle qui réserve le déploiement à `main` ;
+- *Deployment branches and tags* : **Selected branches and tags**, règle `main` seulement. Le rôle fait confiance au sub `<sub_claim_prefix>:environment:production` : c'est cette règle qui réserve le déploiement à `main` ;
 - *Environment variables* : `AWS_DEPLOY_ROLE_ARN` = la sortie `deploy_role_arn` ci-dessus. C'est une variable, pas un secret : l'ARN ne donne aucun droit sans jeton OIDC du dépôt.
 
 **2. Initialisation de prod** : le nom du bucket (qui contient l'ID de compte) est fourni à l'init, jamais versionné.
