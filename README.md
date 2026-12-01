@@ -118,13 +118,17 @@ Statuts couverts à terme :
 
 ## Taux de change
 
-Les taux viennent de l'API [Frankfurter](https://frankfurter.dev) (taux de référence de la BCE), via le client HTTP `frankfurter.client` ([config/packages/framework.yaml](config/packages/framework.yaml)) : 2 s d'inactivité au plus, 5 s au total, sans nouvelle tentative.
+Les taux viennent de l'API v2 de [Frankfurter](https://frankfurter.dev) (`GET /v2/rate/{base}/{quote}`), via le client HTTP `frankfurter.client` ([config/packages/framework.yaml](config/packages/framework.yaml)) : 2 s d'inactivité au plus, 5 s au total, sans nouvelle tentative.
+
+Chaque requête porte `providers=ecb`, ajouté par les adaptateurs (`FrankfurterApi::QUERY`) et non configurable : seuls les taux de référence officiels de la BCE sont servis. Sans ce paramètre, la v2 renverrait une moyenne de 112 sources, arrondie par Frankfurter et mise à jour tout au long de la journée, ce qui casserait la précision ([ADR 0010](docs/adr/0010-precision-des-taux-de-change.md)) et l'expiration du cache à 16:30 ([ADR 0011](docs/adr/0011-cache-des-taux-et-repli.md)). Choix et alternatives : [ADR 0013](docs/adr/0013-frankfurter-api-v2-taux-bce.md).
+
+Une devise que la BCE ne cote pas (`404`), un code que Frankfurter ne connaît pas (`422 invalid currency`) ou une réponse sans taux (`[]`) donnent `UnsupportedCurrency` (422) ; toute autre erreur donne `ExchangeRateUnavailable` (503, ou repli sur le dernier taux connu).
 
 | Variable | Rôle | Valeur par défaut |
 |---|---|---|
-| `FRANKFURTER_BASE_URI` | URL de base de l'API, barre finale comprise | `https://api.frankfurter.dev/v1/` (`.env`, et `docker/prod/env.local.php` en production) |
+| `FRANKFURTER_BASE_URI` | URL de base de l'API v2, barre finale comprise | `https://api.frankfurter.dev/v2/` (`.env`, et `docker/prod/env.local.php` en production) |
 
-En test, aucun client HTTP n'appelle le réseau : les réponses sont simulées (`framework.http_client.mock_response_factory`).
+En test, aucun client HTTP n'appelle le réseau : les réponses sont simulées (`framework.http_client.mock_response_factory`), à partir de réponses réelles de la v2 (`tests/Fixtures/Frankfurter`). Un test (`FrankfurterApiVersionTest`) échoue si une URL de la v1, dépréciée, réapparaît dans la configuration ou les adaptateurs, ou si une requête n'est plus restreinte à la BCE.
 
 ### Cache des taux
 
@@ -139,7 +143,7 @@ Pour vider le cache des taux (et celui de la liste des devises, dans le même po
 
 ### Liste des devises
 
-`GET /api/v1/currencies` (access token requis) renvoie les devises cotées par Frankfurter (`GET /v1/currencies`), triées par code, au format JSON-LD d'API Platform :
+`GET /api/v1/currencies` (access token requis) renvoie les devises que la BCE publie encore selon Frankfurter (`GET /v2/currencies?providers=ecb`), triées par code, au format JSON-LD d'API Platform :
 
 ```bash
 curl -s 'http://localhost:8080/api/v1/currencies?search=dol' -H "Authorization: Bearer $TOKEN"
@@ -163,6 +167,7 @@ curl -s 'http://localhost:8080/api/v1/currencies?search=dol' -H "Authorization: 
 - `search` (facultatif) : texte cherché dans le code ou le nom, sans tenir compte de la casse ni des blancs qui l'entourent (`dol`, `usd`, `króna`…). Absent ou vide : toutes les devises. Plus de 50 caractères, ou valeur qui n'est pas une chaîne : `422` Problem Details avec une violation ciblant `search`.
 - La liste passe par le même pool Redis que les taux, en deux entrées : **fraîche** pendant 24 h (Frankfurter n'est pas appelé), **dernière connue** pendant 7 jours, servie seulement si Frankfurter est indisponible. Sans l'une ni l'autre : `503` Problem Details.
 - Les noms sont ceux de Frankfurter, en anglais. Une devise que le domaine ne reconnaît pas comme en circulation (ISO 4217) est écartée.
+- Frankfurter liste aussi les devises que la BCE ne publie plus (CYP, EEK, RUB…). Ne sont gardées que les entrées de type `currency` dont `end_date` est la plus grande de la liste, c'est-à-dire la date de la dernière publication BCE. On ne la compare pas à la date du jour : le week-end, la dernière publication date du vendredi ([ADR 0013](docs/adr/0013-frankfurter-api-v2-taux-bce.md)).
 
 La requête passe par le bus de queries synchrone de Symfony Messenger (`query.bus`, [ADR 0012](docs/adr/0012-messenger-bus-de-queries.md)).
 

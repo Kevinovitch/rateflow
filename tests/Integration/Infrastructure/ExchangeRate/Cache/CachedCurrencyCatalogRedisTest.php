@@ -38,7 +38,7 @@ final class CachedCurrencyCatalogRedisTest extends TestCase
     public function testPortIsWiredToFrankfurterThroughTheCacheAndTheScopedClient(): void
     {
         $responses = KernelServices::get(HttpResponses::class);
-        $responses->respondWith(new MockResponse('{"EUR":"Euro","ISK":"Icelandic Króna"}'));
+        $responses->respondWith(new MockResponse('[{"iso_code":"EUR","iso_numeric":null,"name":"Euro","symbol":"EUR","type":"currency","start_date":"1999-01-04","end_date":"2026-12-01"},{"iso_code":"ISK","iso_numeric":null,"name":"Icelandic Króna","symbol":"ISK","type":"currency","start_date":"1999-01-04","end_date":"2026-12-01"}]'));
 
         $catalog = KernelServices::get(CurrencyCatalog::class);
         $currencies = $catalog->currencies();
@@ -49,14 +49,14 @@ final class CachedCurrencyCatalogRedisTest extends TestCase
         $request = $responses->requests[0];
         self::assertSame('GET', $request['method']);
         // FRANKFURTER_BASE_URI, valeur par défaut de .env
-        self::assertSame('https://api.frankfurter.dev/v1/currencies', $request['url']);
+        self::assertSame('https://api.frankfurter.dev/v2/currencies?providers=ecb', $request['url']);
         self::assertEquals(2, $request['options']['timeout'] ?? null);
         self::assertEquals(5, $request['options']['max_duration'] ?? null);
     }
 
     public function testListSurvivesTheRoundTripThroughRedis(): void
     {
-        KernelServices::get(HttpResponses::class)->respondWith(new MockResponse('{"EUR":"Euro","ISK":"Icelandic Króna","PLN":"Polish Złoty"}'));
+        KernelServices::get(HttpResponses::class)->respondWith(new MockResponse('[{"iso_code":"EUR","iso_numeric":null,"name":"Euro","symbol":"EUR","type":"currency","start_date":"1999-01-04","end_date":"2026-12-01"},{"iso_code":"ISK","iso_numeric":null,"name":"Icelandic Króna","symbol":"ISK","type":"currency","start_date":"1999-01-04","end_date":"2026-12-01"},{"iso_code":"PLN","iso_numeric":null,"name":"Polish Złoty","symbol":"PLN","type":"currency","start_date":"1999-01-04","end_date":"2026-12-01"}]'));
         $written = KernelServices::get(CurrencyCatalog::class)->currencies();
 
         // Nouveau conteneur, sans réponse HTTP préparée : seul Redis peut fournir la liste

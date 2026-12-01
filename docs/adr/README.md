@@ -18,6 +18,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0010](0010-precision-des-taux-de-change.md) | Précision des taux de change | Accepté |
 | [0011](0011-cache-des-taux-et-repli.md) | Cache des taux de change et repli sur le dernier taux connu | Accepté |
 | [0012](0012-messenger-bus-de-queries.md) | Symfony Messenger et bus de queries synchrone | Accepté |
+| [0013](0013-frankfurter-api-v2-taux-bce.md) | API v2 de Frankfurter, restreinte aux taux de la BCE | Accepté |
 
 ## Mode d'emploi
 

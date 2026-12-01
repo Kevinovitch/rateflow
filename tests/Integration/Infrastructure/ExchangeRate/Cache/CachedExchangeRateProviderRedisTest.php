@@ -45,7 +45,7 @@ final class CachedExchangeRateProviderRedisTest extends TestCase
     public function testRateWithTwelveDecimalsSurvivesTheRoundTripThroughRedis(): void
     {
         $responses = KernelServices::get(HttpResponses::class);
-        $responses->respondWith(new MockResponse('{"amount":1.0,"base":"IDR","date":"2026-11-27","rates":{"EUR":0.000049935123}}'));
+        $responses->respondWith(new MockResponse('{"date":"2026-11-27","base":"IDR","quote":"EUR","rate":0.000049935123}'));
 
         $written = KernelServices::get(ExchangeRateProvider::class)->rateFor(Currency::of('IDR'), Currency::of('EUR'));
         self::assertCount(1, $responses->requests);
