@@ -39,3 +39,6 @@ bin/coverage-check.php
 # Configuration Docker de dev
 docker/php
 docker/nginx
+
+# Clés JWT locales (RFL-9) : jamais dans une image
+config/jwt

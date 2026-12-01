@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Refresh token (RFL-9, docs/adr/0009-jwt-sans-etat-refresh-token.md), hors du Domain : un détail
+    d'authentification, sans règle métier. Les champs (id, refresh_token, username, valid) viennent de
+    la superclasse mappée de Gesdinet (vendor/gesdinet/jwt-refresh-token-bundle/config/doctrine).
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Infrastructure\Security\RefreshToken"
+            table="refresh_tokens"
+            repository-class="Gesdinet\JWTRefreshTokenBundle\Entity\RefreshTokenRepository"/>
+</doctrine-mapping>

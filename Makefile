@@ -20,7 +20,7 @@ TERRAFORM ?= $(if $(shell command -v terraform),terraform,docker run --rm -u $(H
 TFLINT ?= $(if $(shell command -v tflint),tflint,docker run --rm -u $(HOST_UID):$(HOST_GID) -e TFLINT_PLUGIN_DIR=/workspace/.tflint.d/plugins -v $(CURDIR)/infra:/workspace -w /workspace ghcr.io/terraform-linters/tflint:$(TFLINT_VERSION))
 
 .PHONY: help build up down sh logs install deptrac \
-	test test-db test-unit test-integration test-functional behat \
+	jwt-keys test test-db test-unit test-integration test-functional behat \
 	phpstan cs-check cs-fix coverage qa prod-build prod-size prod-push \
 	tf-fmt tf-validate tf-lint
 
@@ -45,6 +45,10 @@ logs: ## Suit les logs des services
 install: ## Installe les dépendances Composer
 	$(COMPOSE) exec php composer install
 
+jwt-keys: ## Génère la paire de clés JWT dans config/jwt/ si elle n'existe pas (jamais commitée)
+	$(COMPOSE) exec php bin/console lexik:jwt:generate-keypair --skip-if-exists
+	$(COMPOSE) exec php chmod 600 config/jwt/private.pem
+
 deptrac: ## Vérifie les règles d'architecture
 	$(COMPOSE) exec php vendor/bin/deptrac analyse
 
@@ -57,13 +61,13 @@ test-db: ## Crée la base de test si besoin et lui applique les migrations
 	$(COMPOSE) exec php bin/console doctrine:database:create --if-not-exists --env=test
 	$(COMPOSE) exec php bin/console doctrine:migrations:migrate --no-interaction --env=test
 
-test-integration: test-db ## Lance les tests d'intégration
+test-integration: test-db jwt-keys ## Lance les tests d'intégration
 	$(COMPOSE) exec php vendor/bin/phpunit --testsuite integration
 
-test-functional: test-db ## Lance les tests fonctionnels
+test-functional: test-db jwt-keys ## Lance les tests fonctionnels
 	$(COMPOSE) exec php vendor/bin/phpunit --testsuite functional
 
-behat: ## Lance les scénarios Behat
+behat: jwt-keys ## Lance les scénarios Behat
 	$(COMPOSE) exec php vendor/bin/behat
 
 phpstan: ## Analyse statique (niveau max)

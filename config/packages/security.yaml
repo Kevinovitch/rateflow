@@ -1,0 +1,44 @@
+# Authentification de l'API (RFL-9, docs/adr/0009-jwt-sans-etat-refresh-token.md) : access token JWT
+# sans état (Lexik) et refresh token à usage unique (Gesdinet). Le Domain et l'Application
+# ignorent Symfony Security (deptrac.yaml) : SecurityUser et SecurityUserProvider les adaptent.
+security:
+    password_hashers:
+        # Même configuration que App\Infrastructure\Security\SymfonyPasswordHasher, qui produit
+        # les empreintes à l'inscription (coûts minimaux en test, config/services.yaml)
+        App\Infrastructure\Security\SecurityUser: '%app.password_hasher%'
+
+    providers:
+        app_users:
+            id: App\Infrastructure\Security\SecurityUserProvider
+
+    firewalls:
+        dev:
+            # Ensure dev tools and static assets are always allowed
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            security: false
+        api:
+            pattern: ^/api/v1(/|$)
+            stateless: true
+            provider: app_users
+            # Sans token : 401 de Lexik (rendue en Problem Details, App\UI\Api\AuthenticationProblemDetailsListener)
+            entry_point: jwt
+            json_login:
+                check_path: api_v1_login
+                username_path: email
+                password_path: password
+                success_handler: lexik_jwt_authentication.handler.authentication_success
+                failure_handler: lexik_jwt_authentication.handler.authentication_failure
+            jwt: ~
+            refresh_jwt:
+                check_path: api_v1_token_refresh
+
+    # Seule la première règle qui correspond s'applique. /health est hors du firewall api.
+    access_control:
+        - { path: ^/api/v1/(register|login|token/refresh)$, roles: PUBLIC_ACCESS }
+        - { path: ^/api/v1/docs, roles: PUBLIC_ACCESS }
+        # Documentation d'API Platform, sans donnée : point d'entrée (/api/v1, /api/v1/index.{format}),
+        # contextes JSON-LD, identifiants de nœuds anonymes et descriptions d'erreurs de validation.
+        # Lecture seule : toute autre méthode reste soumise à la règle suivante.
+        - { path: ^/api/v1(/index(\.[^/]+)?)?$, roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: ^/api/v1/(contexts|\.well-known/genid|validation_errors)/, roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
+        - { path: ^/api/v1(/|$), roles: IS_AUTHENTICATED_FULLY }

@@ -1,0 +1,9 @@
+# Routes interceptées par le firewall api (config/packages/security.yaml) : sans contrôleur,
+# l'authentificateur répond avant le routage vers un contrôleur (RFL-9).
+api_v1_login:
+    path: /api/v1/login
+    methods: [POST]
+
+api_v1_token_refresh:
+    path: /api/v1/token/refresh
+    methods: [POST]

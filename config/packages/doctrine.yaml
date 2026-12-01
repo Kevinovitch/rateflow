@@ -27,6 +27,19 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\Domain\User'
                 alias: User
+            # Refresh tokens (RFL-9) : entité de l'Infrastructure, qui hérite de la superclasse
+            # mappée de Gesdinet (son propre mapping XML, chargé ci-dessous)
+            RefreshToken:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Infrastructure/Persistence/Doctrine/SecurityMapping'
+                prefix: 'App\Infrastructure\Security'
+                alias: RefreshToken
+            GesdinetJWTRefreshTokenBundle:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/vendor/gesdinet/jwt-refresh-token-bundle/config/doctrine'
+                prefix: 'Gesdinet\JWTRefreshTokenBundle\Entity'
 
 # Base dédiée aux tests (RFL-42) : rateflow_test, suffixée par TEST_TOKEN sous ParaTest.
 # Les tests n'écrivent jamais dans la base de développement.
