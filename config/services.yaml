@@ -40,8 +40,9 @@ services:
             # Entité Doctrine et enveloppe du User créée par le UserProvider : pas des services
             - '../src/Infrastructure/Security/RefreshToken.php'
             - '../src/Infrastructure/Security/SecurityUser.php'
-            # DTO de réponse de Frankfurter, créé par l'adaptateur
-            - '../src/Infrastructure/ExchangeRate/Frankfurter/LatestRatesResponse.php'
+            # DTO de réponse et constantes de l'API Frankfurter, utilisés par les adaptateurs
+            - '../src/Infrastructure/ExchangeRate/Frankfurter/PairRateResponse.php'
+            - '../src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterApi.php'
 
     # Les sondes de /health (App\UI\Http\HealthController) : l'Application ne porte
     # aucun attribut Symfony, l'étiquette est posée ici

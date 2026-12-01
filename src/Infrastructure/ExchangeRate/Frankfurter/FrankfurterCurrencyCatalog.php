@@ -14,8 +14,15 @@ use Symfony\Contracts\HttpClient\Exception\ExceptionInterface;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
- * Devises cotées par Frankfurter (https://frankfurter.dev), via GET /currencies, par exemple :
- * {"AUD":"Australian Dollar","BRL":"Brazilian Real",...}.
+ * Devises cotées par la BCE selon Frankfurter (https://frankfurter.dev), via
+ * GET /v2/currencies?providers=ecb (ADR 0013), par exemple :
+ * [{"iso_code":"AUD","iso_numeric":"036","name":"Australian Dollar","symbol":"$","type":"currency",
+ *   "start_date":"1999-01-04","end_date":"2026-12-01"},...].
+ *
+ * La v2 liste aussi les devises que la BCE ne publie plus (CYP, EEK, RUB...), avec la date de leur
+ * dernier taux. Ne sont gardées que les entrées de type « currency » dont end_date est la plus
+ * grande de la liste : la date de la dernière publication BCE, et non la date du jour, qui
+ * écarterait tout le week-end.
  *
  * Même client que les taux (frankfurter.client : URL de base, délais, en-tête Accept). Aucune
  * exception HttpClient ne sort d'ici : toutes deviennent CurrencyCatalogUnavailable, comme une
@@ -34,7 +41,7 @@ final readonly class FrankfurterCurrencyCatalog implements CurrencyCatalog
     public function currencies(): array
     {
         try {
-            $content = $this->client->request('GET', 'currencies')->getContent();
+            $content = $this->client->request('GET', 'currencies', ['query' => FrankfurterApi::QUERY])->getContent();
 
             return self::parse($content);
         } catch (ExceptionInterface|\UnexpectedValueException $exception) {
@@ -50,24 +57,17 @@ final readonly class FrankfurterCurrencyCatalog implements CurrencyCatalog
      */
     private static function parse(string $json): array
     {
-        try {
-            $data = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
-        } catch (\JsonException $exception) {
-            throw new \UnexpectedValueException('Frankfurter response is not valid JSON.', previous: $exception);
-        }
-
-        if (!\is_array($data) || array_is_list($data)) {
-            throw new \UnexpectedValueException('Frankfurter response is not a non-empty JSON object.');
-        }
+        $entries = self::entries($json);
+        $latest = max(array_map(static fn(array $entry): string => $entry['end_date'], $entries));
 
         $currencies = [];
-        foreach ($data as $code => $name) {
-            if (!\is_string($code) || !\is_string($name)) {
-                throw new \UnexpectedValueException('Frankfurter response must map currency codes to names.');
+        foreach ($entries as $entry) {
+            if ('currency' !== $entry['type'] || $latest !== $entry['end_date']) {
+                continue;
             }
 
             try {
-                $currencies[] = NamedCurrency::of(Currency::of($code), $name);
+                $currencies[] = NamedCurrency::of(Currency::of($entry['iso_code']), $entry['name']);
             } catch (InvalidCurrency|InvalidCurrencyName) {
                 continue;
             }
@@ -79,5 +79,44 @@ final readonly class FrankfurterCurrencyCatalog implements CurrencyCatalog
         }
 
         return $currencies;
+    }
+
+    /**
+     * @return non-empty-list<array{iso_code: string, name: string, type: string, end_date: string}>
+     *
+     * @throws \UnexpectedValueException
+     */
+    private static function entries(string $json): array
+    {
+        try {
+            $data = json_decode($json, true, flags: \JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            throw new \UnexpectedValueException('Frankfurter response is not valid JSON.', previous: $exception);
+        }
+
+        if (!\is_array($data) || [] === $data || !array_is_list($data)) {
+            throw new \UnexpectedValueException('Frankfurter response is not a non-empty JSON array.');
+        }
+
+        $entries = [];
+        foreach ($data as $entry) {
+            $code = \is_array($entry) ? $entry['iso_code'] ?? null : null;
+            $name = \is_array($entry) ? $entry['name'] ?? null : null;
+            $type = \is_array($entry) ? $entry['type'] ?? null : null;
+
+            if (!\is_array($entry) || !\is_string($code) || !\is_string($name) || !\is_string($type)) {
+                throw new \UnexpectedValueException('Frankfurter response entries must have a string "iso_code", "name" and "type".');
+            }
+
+            $entries[] = [
+                'iso_code' => $code,
+                'name' => $name,
+                'type' => $type,
+                // Validée pour que la comparaison de chaînes « Y-m-d » soit une comparaison de dates
+                'end_date' => FrankfurterApi::parseDate($entry['end_date'] ?? null)->format('Y-m-d'),
+            ];
+        }
+
+        return $entries;
     }
 }

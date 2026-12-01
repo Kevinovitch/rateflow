@@ -33,7 +33,7 @@ final class FrankfurterWiringTest extends TestCase
     public function testPortIsWiredToFrankfurterThroughTheScopedClient(): void
     {
         $responses = KernelServices::get(HttpResponses::class);
-        $responses->respondWith(new MockResponse('{"amount":1.0,"base":"EUR","date":"2026-12-01","rates":{"USD":1.0907}}'));
+        $responses->respondWith(new MockResponse('{"date":"2026-12-01","base":"EUR","quote":"USD","rate":1.0907}'));
 
         $provider = KernelServices::get(ExchangeRateProvider::class);
         $rate = $provider->rateFor(Currency::of('EUR'), Currency::of('USD'));
@@ -45,7 +45,7 @@ final class FrankfurterWiringTest extends TestCase
         $request = $responses->requests[0];
         self::assertSame('GET', $request['method']);
         // FRANKFURTER_BASE_URI, valeur par défaut de .env
-        self::assertSame('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD', $request['url']);
+        self::assertSame('https://api.frankfurter.dev/v2/rate/EUR/USD?providers=ecb', $request['url']);
         self::assertEquals(2, $request['options']['timeout'] ?? null);
         self::assertEquals(5, $request['options']['max_duration'] ?? null);
         $headers = $request['options']['normalized_headers'] ?? null;
