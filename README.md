@@ -19,6 +19,18 @@ L'API est ensuite disponible sur http://localhost:8080/api/v1 :
 - documentation Swagger UI : http://localhost:8080/api/v1/docs ;
 - spécification OpenAPI (JSON) : http://localhost:8080/api/v1/docs.jsonopenapi.
 
+Après le premier démarrage, et à chaque nouvelle migration, créer ou mettre à jour le schéma de la base :
+
+```bash
+docker compose exec php bin/console doctrine:migrations:migrate
+```
+
+Routes :
+
+| Méthode | Route | Rôle | Ticket |
+|---|---|---|---|
+| `POST` | `/api/v1/register` | Inscription (`{"email": "...", "password": "..."}`) : `201` avec `id` et `email` | RFL-8 |
+
 Versioning : toutes les routes sont préfixées par `/api/v1` ; les évolutions incompatibles seront publiées sous `/api/v2`.
 
 ## Format des erreurs
@@ -37,6 +49,22 @@ Les erreurs de l'API suivent le format Problem Details ([RFC 7807](https://www.r
 Pour une erreur serveur (5xx), `detail` reste générique (`An unexpected error occurred.`) hors mode debug : aucun message interne ni trace n'est exposé. Pour un 404, `detail` est toujours `The requested resource was not found.` : le message de routage Symfony n'est pas exposé. Les en-têtes portés par l'exception (`Retry-After`, `WWW-Authenticate`…) sont conservés.
 
 Règle : le Domain lève des exceptions métier sans rien savoir de HTTP ; la couche UI les traduit. Chaque ticket déclare le statut de ses exceptions dans la clé `exception_to_status` de [config/packages/api_platform.yaml](config/packages/api_platform.yaml).
+
+Pour des données invalides (422), le membre `violations` cible chaque champ en erreur, au format des erreurs de validation d'API Platform ; `detail` les reprend, une par ligne :
+
+```json
+{
+    "type": "about:blank",
+    "title": "Unprocessable Content",
+    "status": 422,
+    "detail": "email: This email address is already used.",
+    "violations": [
+        {"propertyPath": "email", "message": "This email address is already used.", "code": "7c3e2a1d-5f4b-4c8e-9a6d-1b2c3d4e5f60"}
+    ]
+}
+```
+
+Les contrôleurs Symfony hors API Platform (par exemple `POST /api/v1/register`) traduisent eux-mêmes les exceptions du Domain en violation du champ concerné.
 
 Statuts couverts à terme :
 
