@@ -13,43 +13,42 @@ use Symfony\Component\PasswordHasher\Hasher\NativePasswordHasher;
 /**
  * POST /api/v1/register : un test par scénario du ticket RFL-8.
  *
- * Chaque test utilise une adresse unique, supprimée à la fin.
+ * La base de test est dédiée (RFL-42) : chaque test part d'une table users vide,
+ * même après une exécution interrompue.
  */
 final class RegisterTest extends WebTestCase
 {
     private const string STRONG_PASSWORD = 'correct-Horse-battery-42';
+    private const string EMAIL = 'new-user@example.com';
 
     private KernelBrowser $client;
-    private string $email;
 
     protected function setUp(): void
     {
         $this->client = self::createClient();
-        $this->email = sprintf('register-%s@example.com', bin2hex(random_bytes(6)));
-    }
-
-    protected function tearDown(): void
-    {
-        $this->connection()->executeStatement('DELETE FROM users WHERE email = ?', [$this->email]);
-
-        parent::tearDown();
+        // Garde-fou : le DELETE sans WHERE ne doit jamais viser une autre base que celle des tests
+        $database = (string) $this->connection()->getDatabase();
+        if (1 !== preg_match('/_test\d*$/', $database)) {
+            self::fail(sprintf('Refus de vider users : la base "%s" n\'est pas une base de test.', $database));
+        }
+        $this->connection()->executeStatement('DELETE FROM users');
     }
 
     public function testRegistersNewUserWithHashedPassword(): void
     {
-        $this->register(strtoupper($this->email), self::STRONG_PASSWORD);
+        $this->register(strtoupper(self::EMAIL), self::STRONG_PASSWORD);
 
         self::assertResponseStatusCodeSame(201);
         self::assertResponseHeaderSame('Content-Type', 'application/json');
         $body = $this->json();
         self::assertSame(['id', 'email'], array_keys($body));
-        self::assertSame($this->email, $body['email']);
+        self::assertSame(self::EMAIL, $body['email']);
         self::assertIsString($body['id']);
         self::assertFalse($this->client->getResponse()->headers->has('Location'));
         self::assertStringNotContainsString('$2y$', (string) $this->client->getResponse()->getContent());
         self::assertStringNotContainsString('$argon', (string) $this->client->getResponse()->getContent());
 
-        $stored = $this->connection()->fetchAssociative('SELECT id, password FROM users WHERE email = ?', [$this->email]);
+        $stored = $this->connection()->fetchAssociative('SELECT id, password FROM users WHERE email = ?', [self::EMAIL]);
         self::assertIsArray($stored);
         self::assertSame($body['id'], $stored['id']);
         self::assertIsString($stored['password']);
@@ -60,10 +59,10 @@ final class RegisterTest extends WebTestCase
 
     public function testRejectsAlreadyUsedEmail(): void
     {
-        $this->register($this->email, self::STRONG_PASSWORD);
+        $this->register(self::EMAIL, self::STRONG_PASSWORD);
         self::assertResponseStatusCodeSame(201);
 
-        $this->register(strtoupper($this->email), 'another-Strong-password-77');
+        $this->register(strtoupper(self::EMAIL), 'another-Strong-password-77');
 
         self::assertResponseStatusCodeSame(422);
         self::assertResponseHeaderSame('Content-Type', ProblemDetailsExceptionListener::CONTENT_TYPE);
@@ -73,12 +72,12 @@ final class RegisterTest extends WebTestCase
         self::assertSame(422, $problem['status'] ?? null);
         self::assertSame('email: This email address is already used.', $problem['detail'] ?? null);
         self::assertSame(['email'], $this->violatedFields($problem));
-        self::assertSame(1, $this->connection()->fetchOne('SELECT COUNT(*) FROM users WHERE email = ?', [$this->email]));
+        self::assertSame(1, $this->connection()->fetchOne('SELECT COUNT(*) FROM users WHERE email = ?', [self::EMAIL]));
     }
 
     public function testRejectsWeakPasswordOnPasswordField(): void
     {
-        $this->register($this->email, '1234');
+        $this->register(self::EMAIL, '1234');
 
         self::assertResponseStatusCodeSame(422);
         self::assertResponseHeaderSame('Content-Type', ProblemDetailsExceptionListener::CONTENT_TYPE);
@@ -86,7 +85,7 @@ final class RegisterTest extends WebTestCase
         self::assertSame(422, $problem['status'] ?? null);
         self::assertSame(['password'], array_values(array_unique($this->violatedFields($problem))));
         self::assertStringNotContainsString('1234', (string) $this->client->getResponse()->getContent());
-        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM users WHERE email = ?', [$this->email]));
+        self::assertSame(0, $this->connection()->fetchOne('SELECT COUNT(*) FROM users WHERE email = ?', [self::EMAIL]));
     }
 
     private function register(string $email, string $password): void

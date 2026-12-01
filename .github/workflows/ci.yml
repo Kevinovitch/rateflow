@@ -105,9 +105,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
 
-      # Schéma de la base de test (table users, RFL-8)
+      # Base de test dédiée (rateflow_test, RFL-42) et son schéma (table users, RFL-8)
+      - name: Create test database
+        run: bin/console doctrine:database:create --if-not-exists --env=test
+
       - name: Database migrations
-        run: bin/console doctrine:migrations:migrate --no-interaction
+        run: bin/console doctrine:migrations:migrate --no-interaction --env=test
 
       - name: Integration tests
         run: vendor/bin/phpunit --testsuite integration
@@ -147,9 +150,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
 
-      # Schéma de la base de test (table users, RFL-8)
+      # Base de test dédiée (rateflow_test, RFL-42) et son schéma (table users, RFL-8)
+      - name: Create test database
+        run: bin/console doctrine:database:create --if-not-exists --env=test
+
       - name: Database migrations
-        run: bin/console doctrine:migrations:migrate --no-interaction
+        run: bin/console doctrine:migrations:migrate --no-interaction --env=test
 
       - name: Functional tests
         run: vendor/bin/phpunit --testsuite functional
