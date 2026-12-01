@@ -107,6 +107,7 @@ tf-validate: ## Vérifie le format et valide infra/ (sans backend ni identifiant
 		$(TERRAFORM) -chdir=$$dir init -backend=false -input=false && \
 		$(TERRAFORM) -chdir=$$dir validate || exit 1; \
 	done
+	$(TERRAFORM) -chdir=infra/prod test
 
 tf-lint: ## Analyse infra/ avec TFLint
 	cd infra && $(TFLINT) --init
