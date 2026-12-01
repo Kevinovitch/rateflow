@@ -80,6 +80,19 @@ final class FrankfurterExchangeRateProviderTest extends ExchangeRateProviderCont
         self::assertSame('0.123457', $provider->rateFor(Currency::of('EUR'), Currency::of('GBP'))->rate());
     }
 
+    public function testKeepsAPreciseRateWithoutRounding(): void
+    {
+        // Réponse réelle de /latest?base=IDR&symbols=EUR : 9 décimales, dans la limite de 12 (ADR 0010)
+        $provider = $this->providerAnswering(new MockResponse(self::fixture('latest-idr-eur.json')));
+
+        $rate = $provider->rateFor(Currency::of('IDR'), Currency::of('EUR'));
+
+        self::assertSame('IDR', $rate->base()->code());
+        self::assertSame('EUR', $rate->quote()->code());
+        self::assertSame('0.000049935', $rate->rate());
+        self::assertSame([['method' => 'GET', 'url' => 'https://api.frankfurter.dev/v1/latest?base=IDR&symbols=EUR']], $this->requests);
+    }
+
     public function testNotFoundMeansUnsupportedCurrency(): void
     {
         // Réponse réelle de /latest?base=EUR&symbols=KWD : Frankfurter ne cote pas le KWD
@@ -116,8 +129,8 @@ final class FrankfurterExchangeRateProviderTest extends ExchangeRateProviderCont
         yield 'rate that is not a number' => [new MockResponse('{"amount":1.0,"base":"EUR","date":"2026-12-01","rates":{"USD":"1.0907"}}')];
         yield 'rates that are not flat' => [new MockResponse('{"amount":1.0,"base":"EUR","date":"2026-12-01","rates":{"USD":{"rate":1.0907}}}')];
         yield 'another base currency' => [new MockResponse('{"amount":1.0,"base":"USD","date":"2026-12-01","rates":{"USD":1.0907}}')];
-        // Réponse réelle de /latest?base=IDR&symbols=EUR : 9 décimales, ExchangeRate en accepte 6
-        yield 'rate too precise for the domain' => [new MockResponse('{"amount":1.0,"base":"EUR","date":"2026-12-01","rates":{"USD":0.000049935}}')];
+        // 13 décimales : au-delà de ExchangeRate::MAX_DECIMALS, refusé plutôt qu'arrondi (ADR 0010)
+        yield 'rate too precise for the domain' => [new MockResponse('{"amount":1.0,"base":"EUR","date":"2026-12-01","rates":{"USD":0.0000499350001}}')];
         yield 'rate in exponent notation' => [new MockResponse('{"amount":1.0,"base":"EUR","date":"2026-12-01","rates":{"USD":4.9935e-5}}')];
     }
 

@@ -45,7 +45,7 @@ final readonly class FrankfurterExchangeRateProvider implements ExchangeRateProv
         try {
             return ExchangeRate::of($base, $quote, $rate, $response->date);
         } catch (InvalidExchangeRate $exception) {
-            // Par exemple un taux plus précis que ExchangeRate::MAX_DECIMALS (IDR -> EUR : 0.000049935)
+            // Par exemple un taux plus précis que ExchangeRate::MAX_DECIMALS (12 décimales, ADR 0010)
             throw ExchangeRateUnavailable::forPair($base, $quote, $exception);
         }
     }
