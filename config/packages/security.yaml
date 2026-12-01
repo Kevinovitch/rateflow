@@ -31,6 +31,13 @@ security:
             jwt: ~
             refresh_jwt:
                 check_path: api_v1_token_refresh
+                # Défaut explicité (RFL-10) : l'écouteur de Gesdinet supprime, à la déconnexion, le
+                # refresh token reçu dans le corps JSON (champ refresh_token)
+                invalidate_token_on_logout: true
+            # Déconnexion (RFL-10) : réponses 204 / 400 / 401 de App\UI\Api\LogoutListener, qui
+            # exige aussi l'access token (le logout passe avant access_control)
+            logout:
+                path: api_v1_logout
 
     # Seule la première règle qui correspond s'applique. /health est hors du firewall api.
     access_control:

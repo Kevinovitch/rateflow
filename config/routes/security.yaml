@@ -7,3 +7,7 @@ api_v1_login:
 api_v1_token_refresh:
     path: /api/v1/token/refresh
     methods: [POST]
+
+api_v1_logout:
+    path: /api/v1/logout
+    methods: [POST]

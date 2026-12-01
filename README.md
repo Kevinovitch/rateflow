@@ -41,6 +41,7 @@ Routes :
 | `POST` | `/api/v1/register` | Inscription (`{"email": "...", "password": "..."}`) : `201` avec `id` et `email` | RFL-8 |
 | `POST` | `/api/v1/login` | Connexion (`{"email": "...", "password": "..."}`) : `200` avec `token` (access token JWT) et `refresh_token` | RFL-9 |
 | `POST` | `/api/v1/token/refresh` | Nouvel access token (`{"refresh_token": "..."}`) : `200` avec `token` et un nouveau `refresh_token`, l'ancien étant invalidé | RFL-9 |
+| `POST` | `/api/v1/logout` | Déconnexion (access token et `{"refresh_token": "..."}`) : `204`, le refresh token est invalidé ; `204` aussi s'il est inconnu ou déjà invalidé, `400` s'il manque | RFL-10 |
 | `GET` | `/api/v1/me` | Utilisateur connecté : `200` avec `id` et `email` | RFL-9 |
 
 ## Authentification
@@ -55,6 +56,12 @@ curl -s http://localhost:8080/api/v1/me -H "Authorization: Bearer $TOKEN"
 
 - **Access token** : JWT signé en RS256, valable 15 minutes, sans état côté serveur.
 - **Refresh token** : opaque, stocké en base sous forme d'empreinte SHA-256 (table `refresh_tokens`), valable 30 jours et à usage unique : chaque appel à `/api/v1/token/refresh` le remplace par un nouveau, et le réutiliser donne une `401`.
+- **Déconnexion** : `POST /api/v1/logout` invalide le refresh token envoyé (celui de la session courante ; les autres sessions restent ouvertes). L'access token, sans état, reste valable jusqu'à son expiration (15 minutes au plus) : le client doit l'oublier.
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/logout -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' -d "{\"refresh_token\": \"$REFRESH_TOKEN\"}"
+```
 
 Choix et alternatives : [ADR 0009](docs/adr/0009-jwt-sans-etat-refresh-token.md).
 
