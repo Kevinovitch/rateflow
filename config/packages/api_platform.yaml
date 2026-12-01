@@ -23,6 +23,13 @@ api_platform:
         Symfony\Component\Serializer\Exception\ExceptionInterface: 400
         ApiPlatform\Metadata\Exception\InvalidArgumentException: 400
         Doctrine\ORM\OptimisticLockException: 409
+        # La première classe correspondante l'emporte : UnsupportedCurrency (sous-classe) avant
+        # ExchangeRateUnavailable. Lu aussi par App\UI\Api\ProblemDetailsExceptionListener
+        # pour les routes hors API Platform.
+        # La source ne cote pas la devise : réessayer ne servirait à rien (RFL-12)
+        App\Domain\Money\Exception\UnsupportedCurrency: 422
+        # Aucun taux, ni frais ni dernier connu (RFL-12, ADR 0011)
+        App\Domain\Money\Exception\ExchangeRateUnavailable: 503
     defaults:
         stateless: true
         cache_headers:

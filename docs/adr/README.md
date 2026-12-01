@@ -16,6 +16,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0008](0008-doctrine-orm-mapping-xml.md) | Doctrine ORM avec mapping XML hors du domaine | Accepté |
 | [0009](0009-jwt-sans-etat-refresh-token.md) | Authentification JWT sans état et refresh token à usage unique | Accepté |
 | [0010](0010-precision-des-taux-de-change.md) | Précision des taux de change | Accepté |
+| [0011](0011-cache-des-taux-et-repli.md) | Cache des taux de change et repli sur le dernier taux connu | Accepté |
 
 ## Mode d'emploi
 

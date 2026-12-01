@@ -110,7 +110,8 @@ Statuts couverts à terme :
 | 422 | Données invalides (inscription, conversion) | RFL-8, RFL-14 |
 | 401 | Authentification JWT absente ou invalide | RFL-9 |
 | 429 | Limite de requêtes dépassée | RFL-19 |
-| 503 | Fournisseur de taux (Frankfurter) indisponible | RFL-11 |
+| 422 | Devise non cotée par le fournisseur de taux (`UnsupportedCurrency`) | RFL-12 |
+| 503 | Aucun taux disponible : Frankfurter indisponible et aucun dernier taux connu (`ExchangeRateUnavailable`) | RFL-11, RFL-12 |
 
 ## Taux de change
 
@@ -121,6 +122,17 @@ Les taux viennent de l'API [Frankfurter](https://frankfurter.dev) (taux de réf�
 | `FRANKFURTER_BASE_URI` | URL de base de l'API, barre finale comprise | `https://api.frankfurter.dev/v1/` (`.env`, et `docker/prod/env.local.php` en production) |
 
 En test, aucun client HTTP n'appelle le réseau : les réponses sont simulées (`framework.http_client.mock_response_factory`).
+
+### Cache des taux
+
+Les taux passent par un cache Redis, le pool `cache.exchange_rates` ([config/packages/cache.yaml](config/packages/cache.yaml), `REDIS_URL`), qui garde deux entrées par paire ([ADR 0011](docs/adr/0011-cache-des-taux-et-repli.md)) :
+
+- **frais** : valable jusqu'à la prochaine publication de la BCE, à 16:30 heure de Francfort (le jour même avant 16:30, sinon le lendemain). Pendant ce temps, Frankfurter n'est pas appelé ;
+- **dernier connu** : réécrit à chaque réponse de Frankfurter et conservé 7 jours. Il n'est servi que si Frankfurter est indisponible, avec la date d'origine du taux.
+
+Si Frankfurter est indisponible et qu'aucun dernier taux n'est connu, la réponse est une 503 Problem Details. Une devise que Frankfurter ne cote pas n'est jamais servie depuis le cache ni mise en cache. Seules des chaînes sont stockées (devises, taux exact, date). Une panne de Redis n'empêche pas d'obtenir un taux : le cache se comporte comme s'il était vide, et la connexion abandonne après 0,5 s.
+
+Pour vider le cache des taux : `docker compose exec php bin/console cache:pool:clear cache.exchange_rates`.
 
 ## Décisions d'architecture
 

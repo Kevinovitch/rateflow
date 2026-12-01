@@ -6,20 +6,27 @@ namespace App\Tests\Integration\Infrastructure\ExchangeRate\Frankfurter;
 
 use App\Domain\Money\Currency;
 use App\Domain\Money\ExchangeRateProvider;
-use App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider;
+use App\Infrastructure\ExchangeRate\Cache\CachedExchangeRateProvider;
 use App\Tests\Double\HttpResponses;
 use App\Tests\Integration\KernelServices;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Câblage réel du conteneur : le port résout vers l'adaptateur, qui passe par frankfurter.client
- * (URL de base, délais, en-tête Accept). Les réponses viennent de HttpResponses : aucun appel réseau.
+ * Câblage réel du conteneur : le port résout vers le cache (RFL-12), qui décore l'adaptateur,
+ * qui passe par frankfurter.client (URL de base, délais, en-tête Accept). Les réponses viennent
+ * de HttpResponses : aucun appel réseau. Le pool est vidé pour que la requête parte.
  */
 final class FrankfurterWiringTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        KernelServices::cachePool('cache.exchange_rates')->clear();
+    }
+
     protected function tearDown(): void
     {
+        KernelServices::cachePool('cache.exchange_rates')->clear();
         KernelServices::shutdown();
     }
 
@@ -31,7 +38,7 @@ final class FrankfurterWiringTest extends TestCase
         $provider = KernelServices::get(ExchangeRateProvider::class);
         $rate = $provider->rateFor(Currency::of('EUR'), Currency::of('USD'));
 
-        self::assertInstanceOf(FrankfurterExchangeRateProvider::class, $provider);
+        self::assertInstanceOf(CachedExchangeRateProvider::class, $provider);
         self::assertSame('1.0907', $rate->rate());
 
         self::assertCount(1, $responses->requests);
