@@ -27,6 +27,9 @@ services:
         exclude:
             - '../src/Domain/'
             - '../src/Infrastructure/Persistence/Doctrine/Type/'
+            # Entité Doctrine et enveloppe du User créée par le UserProvider : pas des services
+            - '../src/Infrastructure/Security/RefreshToken.php'
+            - '../src/Infrastructure/Security/SecurityUser.php'
 
     # Les sondes de /health (App\UI\Http\HealthController) : l'Application ne porte
     # aucun attribut Symfony, l'étiquette est posée ici

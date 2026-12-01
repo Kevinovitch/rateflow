@@ -38,3 +38,8 @@ composer.phar
 
 # Régénéré par Symfony avec un contenu différent selon l'environnement (dev ou test)
 /config/reference.php
+
+###> lexik/jwt-authentication-bundle ###
+# Clés JWT : générées par "make jwt-keys", jamais commitées
+/config/jwt/
+###< lexik/jwt-authentication-bundle ###

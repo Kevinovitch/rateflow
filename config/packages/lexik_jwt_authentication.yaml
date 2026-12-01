@@ -1,0 +1,17 @@
+# Access token JWT (RFL-9, docs/adr/0009-jwt-sans-etat-refresh-token.md) : RS256, 15 minutes.
+# Clés et passphrase : variables d'environnement (voir .env et "make jwt-keys").
+lexik_jwt_authentication:
+    secret_key: '%env(resolve:JWT_SECRET_KEY)%'
+    public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
+    pass_phrase: '%env(JWT_PASSPHRASE)%'
+    encoder:
+        signature_algorithm: RS256
+    token_ttl: 900
+    # Claim portant l'identifiant de connexion (SecurityUser::getUserIdentifier(), l'adresse e-mail)
+    user_id_claim: username
+    # Uniquement l'en-tête « Authorization: Bearer <token> » : ni cookie ni paramètre d'URL
+    token_extractors:
+        authorization_header:
+            enabled: true
+            prefix: Bearer
+            name: Authorization

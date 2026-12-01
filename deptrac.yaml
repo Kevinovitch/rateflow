@@ -37,12 +37,25 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^Brick\\#'
+    # Authentification (RFL-9, docs/adr/0009-jwt-sans-etat-refresh-token.md) : Symfony Security,
+    # Lexik JWT et Gesdinet refresh token. Couche distincte de Vendor pour que la règle soit
+    # explicite : seules Infrastructure (SecurityUser, UserProvider) et UI s'en servent, jamais
+    # Domain ni Application.
+    - name: Security
+      collectors:
+        - type: classNameRegex
+          value: '#^(Symfony\\Component\\Security\\|Symfony\\Bundle\\SecurityBundle\\|Lexik\\Bundle\\JWTAuthenticationBundle\\|Gesdinet\\JWTRefreshTokenBundle\\)#'
     # Toute autre classe avec espace de noms hors de App\ (Symfony et autres paquets).
     # Sans cette couche, Deptrac ne signale pas les dépendances vers les vendors.
     - name: Vendor
       collectors:
-        - type: classNameRegex
-          value: '#^(?!App\\|Brick\\)[^\\]+\\#'
+        - type: bool
+          must:
+            - type: classNameRegex
+              value: '#^(?!App\\|Brick\\)[^\\]+\\#'
+          must_not:
+            - type: layer
+              value: Security
   ruleset:
     # Seule exception au Domain sans dépendance : Brick, voir docs/adr/0002-brick-money-dans-le-domaine.md
     Domain:
@@ -52,10 +65,12 @@ deptrac:
     Infrastructure:
       - Application
       - Domain
+      - Security
       - Vendor
     UI:
       - Application
       - Domain
+      - Security
       - Vendor
     Tests:
       - Domain
@@ -63,4 +78,5 @@ deptrac:
       - Infrastructure
       - UI
       - Brick
+      - Security
       - Vendor

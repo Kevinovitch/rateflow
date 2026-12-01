@@ -1,0 +1,13 @@
+# Refresh token (RFL-9, docs/adr/0009-jwt-sans-etat-refresh-token.md) : opaque, stocké en base
+# (table refresh_tokens, entité App\Infrastructure\Security\RefreshToken), valable 30 jours
+# et à usage unique : chaque refresh l'invalide et en renvoie un nouveau (rotation).
+gesdinet_jwt_refresh_token:
+    refresh_token_class: App\Infrastructure\Security\RefreshToken
+    ttl: 2592000
+    single_use: true
+    token_parameter_name: refresh_token
+    # Seule l'empreinte (sha256$…, 71 caractères) est stockée : une copie de la table ne permet pas
+    # de rafraîchir. Aucun token n'a été émis en clair (RFL-9 jamais déployé) : rien à accepter en clair.
+    hash_tokens:
+        enabled: true
+        accept_stored_in_the_clear: false

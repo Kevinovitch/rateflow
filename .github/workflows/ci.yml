@@ -112,6 +112,10 @@ jobs:
       - name: Database migrations
         run: bin/console doctrine:migrations:migrate --no-interaction --env=test
 
+      # Paire de clés JWT jetable, propre à ce job (config/jwt/ n'est jamais commité, RFL-9)
+      - name: Generate JWT keys
+        run: bin/console lexik:jwt:generate-keypair --skip-if-exists
+
       - name: Integration tests
         run: vendor/bin/phpunit --testsuite integration
 
@@ -156,6 +160,10 @@ jobs:
 
       - name: Database migrations
         run: bin/console doctrine:migrations:migrate --no-interaction --env=test
+
+      # Paire de clés JWT jetable, propre à ce job (config/jwt/ n'est jamais commité, RFL-9)
+      - name: Generate JWT keys
+        run: bin/console lexik:jwt:generate-keypair --skip-if-exists
 
       - name: Functional tests
         run: vendor/bin/phpunit --testsuite functional

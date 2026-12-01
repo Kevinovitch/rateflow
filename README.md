@@ -12,7 +12,10 @@ Prérequis : Docker avec Compose v2.
 make build
 make up
 make install
+make jwt-keys
 ```
+
+`make jwt-keys` génère la paire de clés RS256 qui signe les access tokens JWT, dans `config/jwt/` (ignoré par git : les clés ne sont jamais commitées). Il ne fait rien si elles existent déjà ; les cibles de tests l'appellent d'elles-mêmes. Les chemins des clés et leur passphrase viennent des variables `JWT_SECRET_KEY`, `JWT_PUBLIC_KEY` et `JWT_PASSPHRASE` (valeurs de développement dans `.env`).
 
 L'API est ensuite disponible sur http://localhost:8080/api/v1 :
 
@@ -36,6 +39,24 @@ Routes :
 | Méthode | Route | Rôle | Ticket |
 |---|---|---|---|
 | `POST` | `/api/v1/register` | Inscription (`{"email": "...", "password": "..."}`) : `201` avec `id` et `email` | RFL-8 |
+| `POST` | `/api/v1/login` | Connexion (`{"email": "...", "password": "..."}`) : `200` avec `token` (access token JWT) et `refresh_token` | RFL-9 |
+| `POST` | `/api/v1/token/refresh` | Nouvel access token (`{"refresh_token": "..."}`) : `200` avec `token` et un nouveau `refresh_token`, l'ancien étant invalidé | RFL-9 |
+| `GET` | `/api/v1/me` | Utilisateur connecté : `200` avec `id` et `email` | RFL-9 |
+
+## Authentification
+
+Toutes les routes sous `/api/v1` exigent un access token, sauf `register`, `login`, `token/refresh` et la documentation (`docs`, ainsi que le point d'entrée `/api/v1` et les contextes JSON-LD d'API Platform, en lecture seule) ; `/health` est hors de l'API. Le token s'envoie dans l'en-tête `Authorization: Bearer <token>` :
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/login -H 'Content-Type: application/json' \
+    -d '{"email": "alice@example.com", "password": "..."}'
+curl -s http://localhost:8080/api/v1/me -H "Authorization: Bearer $TOKEN"
+```
+
+- **Access token** : JWT signé en RS256, valable 15 minutes, sans état côté serveur.
+- **Refresh token** : opaque, stocké en base sous forme d'empreinte SHA-256 (table `refresh_tokens`), valable 30 jours et à usage unique : chaque appel à `/api/v1/token/refresh` le remplace par un nouveau, et le réutiliser donne une `401`.
+
+Choix et alternatives : [ADR 0009](docs/adr/0009-jwt-sans-etat-refresh-token.md).
 
 Versioning : toutes les routes sont préfixées par `/api/v1` ; les évolutions incompatibles seront publiées sous `/api/v2`.
 
@@ -51,6 +72,8 @@ Les erreurs de l'API suivent le format Problem Details ([RFC 7807](https://www.r
     "detail": "The requested resource was not found."
 }
 ```
+
+Toute `401` (token absent, invalide ou expiré, identifiants ou refresh token refusés) suit ce format, avec un `detail` fixe par cas. Des identifiants refusés donnent toujours `Invalid credentials.`, que l'adresse existe ou non.
 
 Pour une erreur serveur (5xx), `detail` reste générique (`An unexpected error occurred.`) hors mode debug : aucun message interne ni trace n'est exposé. Pour un 404, `detail` est toujours `The requested resource was not found.` : le message de routage Symfony n'est pas exposé. Les en-têtes portés par l'exception (`Retry-After`, `WWW-Authenticate`…) sont conservés.
 
