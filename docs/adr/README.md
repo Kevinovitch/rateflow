@@ -15,6 +15,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0007](0007-deploiement-continu.md) | Déploiement continu depuis GitHub Actions | Accepté, remplace partiellement [0006](0006-infrastructure-terraform.md) |
 | [0008](0008-doctrine-orm-mapping-xml.md) | Doctrine ORM avec mapping XML hors du domaine | Accepté |
 | [0009](0009-jwt-sans-etat-refresh-token.md) | Authentification JWT sans état et refresh token à usage unique | Accepté |
+| [0010](0010-precision-des-taux-de-change.md) | Précision des taux de change | Accepté |
 
 ## Mode d'emploi
 

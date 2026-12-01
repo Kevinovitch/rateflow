@@ -32,11 +32,15 @@ final class ExchangeRateTest extends TestCase
     {
         yield 'entier' => ['160', '160'];
         yield '6 décimales' => ['0.000123', '0.000123'];
-        yield 'zéros non significatifs au-delà de 6 décimales' => ['1.250000000', '1.25'];
+        // Taux réel publié par Frankfurter pour IDR -> EUR, conservé sans arrondi
+        yield '9 décimales (IDR -> EUR)' => ['0.000049935', '0.000049935'];
+        yield '12 décimales' => ['0.000000000001', '0.000000000001'];
+        yield '12 décimales, partie entière' => ['1.123456789012', '1.123456789012'];
+        yield 'zéros non significatifs au-delà de 12 décimales' => ['1.25000000000000', '1.25'];
     }
 
     #[DataProvider('validRates')]
-    public function testAcceptsPositiveRateWithAtMostSixDecimals(string $rate, string $expected): void
+    public function testAcceptsPositiveRateWithAtMostTwelveDecimalsWithoutRounding(string $rate, string $expected): void
     {
         self::assertSame($expected, $this->rate('EUR', 'USD', $rate)->rate());
     }
@@ -49,7 +53,8 @@ final class ExchangeRateTest extends TestCase
         yield 'nul' => ['0', 'must be strictly positive'];
         yield 'nul avec décimales' => ['0.000000', 'must be strictly positive'];
         yield 'négatif' => ['-1.5', 'must be strictly positive'];
-        yield '7 décimales' => ['1.0000001', 'has more than 6 decimals'];
+        yield '13 décimales' => ['0.0000000000001', 'has more than 12 decimals'];
+        yield '13 décimales, jamais arrondi à 12' => ['1.1234567890125', 'has more than 12 decimals'];
         yield 'non numérique' => ['abc', 'is not a decimal number'];
         yield 'vide' => ['', 'is not a decimal number'];
         yield 'virgule' => ['1,08', 'is not a decimal number'];
@@ -88,6 +93,9 @@ final class ExchangeRateTest extends TestCase
         yield 'JPY, égalité vers le pair supérieur : 3,5 → 4' => ['USD', 'JPY', '2', '1.75', '4'];
         yield 'depuis JPY vers EUR' => ['JPY', 'EUR', '0.006125', '1000', '6.12'];
         yield 'vers KWD, 3 décimales' => ['EUR', 'KWD', '0.3345', '10.00', '3.345'];
+        // 1 000 000 × 0,000049935 = 49,935 : seul le montant est arrondi, à la précision de l'EUR
+        yield 'IDR vers EUR, taux à 9 décimales' => ['IDR', 'EUR', '0.000049935', '1000000', '49.94'];
+        yield 'taux à 12 décimales : 112,3456789012 → 112,35' => ['EUR', 'USD', '1.123456789012', '100.00', '112.35'];
     }
 
     #[DataProvider('conversions')]

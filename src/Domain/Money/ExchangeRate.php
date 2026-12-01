@@ -12,10 +12,14 @@ use Brick\Money\Money as BrickMoney;
 
 /**
  * Taux de change à une date : 1 unité de la devise de base vaut $rate unités de la devise de cotation.
+ *
+ * Le taux est conservé exactement tel que publié, jamais arrondi ; seul le montant converti
+ * l'est, à la précision de la devise de cotation (ADR 0010).
  */
 final readonly class ExchangeRate
 {
-    public const int MAX_DECIMALS = 6;
+    /** Au-delà, le taux est refusé plutôt qu'arrondi (ADR 0010). */
+    public const int MAX_DECIMALS = 12;
 
     private const string DECIMAL_PATTERN = '/^-?\d+(\.\d+)?$/D';
 
