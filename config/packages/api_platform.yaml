@@ -32,6 +32,8 @@ api_platform:
         App\Domain\Money\Exception\ExchangeRateUnavailable: 503
         # Liste des devises : ni réponse de Frankfurter ni dernière liste connue (RFL-13)
         App\Domain\Money\Exception\CurrencyCatalogUnavailable: 503
+        # Paire déjà dans les favoris de l'utilisateur, contrainte d'unicité comprise (RFL-30)
+        App\Domain\Favorite\Exception\FavoritePairAlreadyAdded: 409
     defaults:
         stateless: true
         cache_headers:

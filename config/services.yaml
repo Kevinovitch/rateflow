@@ -72,6 +72,7 @@ services:
     # Ports du Domain (exclu ci-dessus, donc sans alias automatique) : adaptateur de chacun
     App\Domain\User\UserRepository: '@App\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
     App\Domain\Conversion\ConversionHistory: '@App\Infrastructure\Persistence\Doctrine\DoctrineConversionHistory'
+    App\Domain\Favorite\FavoritePairRepository: '@App\Infrastructure\Persistence\Doctrine\DoctrineFavoritePairRepository'
     App\Domain\User\PasswordHasher: '@App\Infrastructure\Security\SymfonyPasswordHasher'
     App\Domain\Money\ExchangeRateProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider'
     App\Domain\Money\CurrencyCatalog: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog'

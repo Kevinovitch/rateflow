@@ -14,6 +14,7 @@ use ApiPlatform\OpenApi\Model\RequestBody;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
 use App\Domain\Money\Period;
+use App\UI\Http\AddFavoritePairController;
 use App\UI\Http\PairHistoryController;
 use App\UI\Http\RegisterController;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
@@ -23,8 +24,8 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 /**
  * Documentation OpenAPI des routes de /api/v1 qui ne sont pas des opérations API Platform (RFL-43) :
  * inscription, connexion, rafraîchissement du token, déconnexion (firewall api), POST
- * /api/v1/conversions, GET /api/v1/me et GET /api/v1/rates/{from}/{to}/history (RFL-31)
- * (contrôleurs de App\UI\Http).
+ * /api/v1/conversions, GET /api/v1/me, GET /api/v1/rates/{from}/{to}/history (RFL-31), POST et
+ * GET /api/v1/favorites (RFL-30) (contrôleurs de App\UI\Http).
  *
  * Ne fait que décrire : aucun contrôleur ni écouteur n'en dépend. Les statuts et corps sont ceux
  * des contrôleurs, de App\UI\Api\AuthenticationProblemDetailsListener, LogoutListener,
@@ -72,6 +73,7 @@ final readonly class OpenApiFactory implements OpenApiFactoryInterface
         // Même chemin que GET /api/v1/conversions (API Platform) : on complète son PathItem
         $conversions = $paths->getPath('/api/v1/conversions') ?? new PathItem();
         $paths->addPath('/api/v1/conversions', $conversions->withPost($this->convert()));
+        $paths->addPath('/api/v1/favorites', (new PathItem())->withPost($this->addFavorite())->withGet($this->listFavorites()));
 
         return $openApi;
     }
@@ -336,6 +338,64 @@ final readonly class OpenApiFactory implements OpenApiFactoryInterface
         );
     }
 
+    private function addFavorite(): Operation
+    {
+        $pair = $this->favoritePairSchema();
+
+        return new Operation(
+            operationId: 'api_v1_favorites_post',
+            tags: ['Favorites'],
+            responses: [
+                201 => $this->json('Pair added to the favorites of the authenticated user. No Location header.', $pair, ['source' => 'EUR', 'target' => 'USD']),
+                401 => $this->unauthorized(),
+                409 => $this->problem('The authenticated user already has this pair in their favorites.', 409, 'The pair EUR → USD is already in your favorites.'),
+                422 => $this->problem(
+                    'Invalid data: one violation per refused field. source and target must be current ISO 4217 codes, in uppercase, and differ.',
+                    422,
+                    'target: This value should be different from "source" (EUR).',
+                    [['propertyPath' => 'target', 'message' => 'This value should be different from "source" (EUR).', 'code' => AddFavoritePairController::INVALID_FAVORITE_PAIR_ERROR]],
+                ),
+            ],
+            summary: 'Adds a currency pair to the favorites.',
+            description: 'The direction matters: EUR → USD and USD → EUR are two pairs. A pair is added only once per user.',
+            requestBody: $this->requestBody($pair, ['source' => 'EUR', 'target' => 'USD']),
+            security: [['JWT' => []]],
+        );
+    }
+
+    private function listFavorites(): Operation
+    {
+        return new Operation(
+            operationId: 'api_v1_favorites_get',
+            tags: ['Favorites'],
+            responses: [
+                200 => $this->json(
+                    'Favorite pairs of the authenticated user only, sorted by source then target code; empty if none. Never cached (Cache-Control: no-store, private).',
+                    ['type' => 'array', 'items' => $this->favoritePairSchema()],
+                    [['source' => 'EUR', 'target' => 'USD'], ['source' => 'USD', 'target' => 'JPY']],
+                ),
+                401 => $this->unauthorized(),
+            ],
+            summary: 'Lists the favorite currency pairs.',
+            security: [['JWT' => []]],
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function favoritePairSchema(): array
+    {
+        return [
+            'type' => 'object',
+            'required' => ['source', 'target'],
+            'properties' => [
+                'source' => ['type' => 'string', 'description' => 'ISO 4217 code.', 'example' => 'EUR'],
+                'target' => ['type' => 'string', 'description' => 'ISO 4217 code, different from source.', 'example' => 'USD'],
+            ],
+        ];
+    }
+
     private function tokens(string $description): Response
     {
         return $this->json($description, [
@@ -408,7 +468,7 @@ final readonly class OpenApiFactory implements OpenApiFactoryInterface
 
     /**
      * @param array<string, mixed>                       $schema
-     * @param array<string, mixed>                       $example
+     * @param array<array-key, mixed>                    $example
      * @param array<string, \ArrayObject<string, mixed>> $headers
      */
     private function json(string $description, array $schema, array $example, array $headers = []): Response

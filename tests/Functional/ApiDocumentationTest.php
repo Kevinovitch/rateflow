@@ -63,6 +63,7 @@ final class ApiDocumentationTest extends WebTestCase
         yield 'rafraîchissement' => ['/api/v1/token/refresh', 'post', ['refresh_token'], [200, 401], false];
         yield 'déconnexion' => ['/api/v1/logout', 'post', ['refresh_token'], [204, 400, 401], true];
         yield 'conversion' => ['/api/v1/conversions', 'post', ['amount', 'source', 'target'], [200, 401, 422, 429, 503], true];
+        yield 'ajout d\'une paire favorite' => ['/api/v1/favorites', 'post', ['source', 'target'], [201, 401, 409, 422], true];
     }
 
     /**
@@ -153,6 +154,31 @@ final class ApiDocumentationTest extends WebTestCase
         self::assertSame('period', self::at($responses, '422', 'content', ProblemDetailsExceptionListener::CONTENT_TYPE, 'example', 'violations', '0', 'propertyPath'));
     }
 
+    public function testFavoritesListIsDocumentedAsAProtectedArrayOfPairs(): void
+    {
+        $operation = self::at($this->openApiDocument(), 'paths', '/api/v1/favorites', 'get');
+        self::assertIsArray($operation, 'GET /api/v1/favorites absent du document OpenAPI');
+
+        self::assertNull(self::at($operation, 'requestBody'));
+        self::assertSame([200, 401], array_map(intval(...), self::keys(self::at($operation, 'responses'))));
+        $json = self::at($operation, 'responses', '200', 'content', 'application/json');
+        self::assertSame('array', self::at($json, 'schema', 'type'));
+        self::assertSame(['source', 'target'], self::at($json, 'schema', 'items', 'required'));
+        self::assertSame(
+            ['$ref' => self::PROBLEM_DETAILS_REF],
+            self::at($operation, 'responses', '401', 'content', ProblemDetailsExceptionListener::CONTENT_TYPE, 'schema'),
+        );
+        self::assertSame([['JWT' => []]], self::at($operation, 'security'));
+    }
+
+    public function testFavoriteConflictIsDocumented(): void
+    {
+        self::assertSame(
+            'The pair EUR → USD is already in your favorites.',
+            self::at($this->openApiDocument(), 'paths', '/api/v1/favorites', 'post', 'responses', '409', 'content', ProblemDetailsExceptionListener::CONTENT_TYPE, 'example', 'detail'),
+        );
+    }
+
     public function testProblemDetailsSchemaDescribesViolations(): void
     {
         $schema = self::at($this->openApiDocument(), 'components', 'schemas', OpenApiFactory::PROBLEM_DETAILS_SCHEMA);
@@ -169,11 +195,12 @@ final class ApiDocumentationTest extends WebTestCase
         self::assertIsArray(self::at($paths, '/api/v1/currencies', 'get'));
         self::assertIsArray(self::at($paths, '/api/v1/conversions', 'get'));
         self::assertIsArray(self::at($paths, '/api/v1/me', 'get'));
+        self::assertIsArray(self::at($paths, '/api/v1/favorites', 'get'));
         // Exactement ces chemins : plus de chemin « api_v1_login » (nom de route) ajouté par Lexik
         $keys = self::keys($paths);
         sort($keys);
         self::assertSame(
-            ['/api/v1/conversions', '/api/v1/currencies', '/api/v1/login', '/api/v1/logout', '/api/v1/me', '/api/v1/rates/{from}/{to}/history', '/api/v1/register', '/api/v1/token/refresh'],
+            ['/api/v1/conversions', '/api/v1/currencies', '/api/v1/favorites', '/api/v1/login', '/api/v1/logout', '/api/v1/me', '/api/v1/rates/{from}/{to}/history', '/api/v1/register', '/api/v1/token/refresh'],
             $keys,
         );
     }

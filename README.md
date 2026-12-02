@@ -13,6 +13,7 @@ Testé à trois niveaux, déployé sur AWS (ECS Fargate, RDS, ElastiCache) par T
 - **Conversion** d'un montant entre deux devises cotées par la BCE, au taux exact publié (jamais arrondi), montants calculés sans `float` (brick/money).
 - **Historique** de mes conversions, paginé et filtrable (devises, période en heure de Paris).
 - **Évolution d'une paire** sur une semaine, un mois, trois mois ou un an : un taux BCE par jour ouvré (API seulement).
+- **Paires favorites** (EUR → USD...) enregistrées par utilisateur, depuis l'API.
 - **Comptes** : inscription, connexion, déconnexion ; JWT et refresh token pour l'API, session pour le front, mêmes comptes des deux côtés.
 - **Taux mis en cache** dans Redis jusqu'à la prochaine publication de la BCE, avec repli sur le dernier taux connu si Frankfurter est indisponible.
 - **Limitation de débit** (conversions de l'API, échecs de connexion), erreurs au format **Problem Details**, journaux JSON avec **identifiant de corrélation**.
@@ -51,7 +52,7 @@ Vérification express : `curl -s http://localhost:8080/health`, puis créer un c
 
 ## API
 
-Documentation interactive : **http://localhost:8080/api/v1/docs** (Swagger UI), spécification OpenAPI sur http://localhost:8080/api/v1/docs.jsonopenapi. Elle décrit aussi les routes servies hors d'API Platform (inscription, connexion, rafraîchissement du token, déconnexion, `POST /api/v1/conversions`, `GET /api/v1/me`, `GET /api/v1/rates/{from}/{to}/history`) ; toutes les réponses d'erreur y référencent le schéma `ProblemDetails`.
+Documentation interactive : **http://localhost:8080/api/v1/docs** (Swagger UI), spécification OpenAPI sur http://localhost:8080/api/v1/docs.jsonopenapi. Elle décrit aussi les routes servies hors d'API Platform (inscription, connexion, rafraîchissement du token, déconnexion, `POST /api/v1/conversions`, `GET /api/v1/me`, `GET /api/v1/rates/{from}/{to}/history`, `POST` et `GET /api/v1/favorites`) ; toutes les réponses d'erreur y référencent le schéma `ProblemDetails`.
 
 ### Exemples
 
@@ -72,6 +73,11 @@ curl -s -X POST $API/conversions -H "Authorization: Bearer $TOKEN" \
 
 # Historique : collection JSON-LD paginée, de la plus récente à la plus ancienne
 curl -s "$API/conversions?page=1&itemsPerPage=10" -H 'Accept: application/ld+json' -H "Authorization: Bearer $TOKEN"
+
+# Paires favorites : 201 à l'ajout (409 si déjà en favori), puis 200 avec la liste
+curl -s -X POST $API/favorites -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' -d '{"source": "EUR", "target": "USD"}'
+curl -s $API/favorites -H "Authorization: Bearer $TOKEN"
 ```
 
 Le mot de passe doit être assez robuste (contrainte `PasswordStrength` de Symfony) : un mot de passe trop simple donne une `422`.
@@ -89,6 +95,8 @@ Le mot de passe doit être assez robuste (contrainte `PasswordStrength` de Symfo
 | `POST` | `/api/v1/conversions` | Conversion d'un montant (`{"amount": "100", "source": "EUR", "target": "USD"}`) : `200` avec `amount`, `currency`, `rate`, `rateDate`, `source` et `target` (voir [Conversion](#conversion)) | RFL-14 |
 | `GET` | `/api/v1/conversions` | Historique des conversions de l'utilisateur connecté, de la plus récente à la plus ancienne : `200` avec une collection JSON-LD paginée. Paramètres facultatifs `page`, `itemsPerPage`, `source`, `target`, `from`, `to` (voir [Historique des conversions](#historique-des-conversions)) | RFL-16 |
 | `GET` | `/api/v1/rates/{from}/{to}/history` | Évolution d'une paire : `200` avec `from`, `to`, `period` et `rates` (un `{date, rate}` par jour ouvré). Paramètre obligatoire `period` : `1W`, `1M`, `3M` ou `1Y` (voir [Évolution d'une paire](#évolution-dune-paire)) | RFL-31 |
+| `POST` | `/api/v1/favorites` | Ajout d'une paire favorite (`{"source": "EUR", "target": "USD"}`) : `201` avec `source` et `target` ; `409` si l'utilisateur l'a déjà (voir [Paires favorites](#paires-favorites)) | RFL-30 |
+| `GET` | `/api/v1/favorites` | Paires favorites de l'utilisateur connecté : `200` avec un tableau JSON de `{source, target}` | RFL-30 |
 
 Versioning : toutes les routes sont préfixées par `/api/v1` ; les évolutions incompatibles seront publiées sous `/api/v2`.
 
@@ -230,6 +238,25 @@ curl -s 'http://localhost:8080/api/v1/rates/EUR/USD/history?period=1W' -H "Autho
 - **Un taux par jour de publication de la BCE** : les week-ends et jours fériés sont absents, jamais comblés. Taux en **chaînes**, tels que publiés.
 - `from`, `to` ou `period` invalides, deux fois la même devise : `422` Problem Details avec une violation par paramètre ; paire que la BCE ne cote pas : `422` ; Frankfurter indisponible et série absente du cache : `503`.
 - Source : `GET /v2/rates?…&providers=ecb` de Frankfurter. Chaque série est gardée **une heure** dans Redis, sans repli au-delà ([ADR 0023](docs/adr/0023-evolution-d-une-paire.md)). Pas de graphique dans le front : l'API seulement.
+
+### Paires favorites
+
+`POST /api/v1/favorites` (access token requis) ajoute une paire de devises aux favoris de l'utilisateur du token ; `GET /api/v1/favorites` les liste, et seulement les siennes :
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/favorites -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' -d '{"source": "EUR", "target": "USD"}'
+# 201 {"source":"EUR","target":"USD"}
+
+curl -s http://localhost:8080/api/v1/favorites -H "Authorization: Bearer $TOKEN"
+# 200 [{"source":"EUR","target":"USD"}]
+```
+
+- `source` et `target` : codes ISO 4217 en circulation, en majuscules, **distincts**. Le sens compte : `EUR → USD` et `USD → EUR` sont deux paires. Un code refusé ou deux devises identiques : `422` Problem Details avec une violation par champ.
+- Une paire déjà dans les favoris de l'utilisateur : `409` Problem Details (« The pair EUR → USD is already in your favorites. »). Une contrainte d'unicité `(user_id, source_currency, target_currency)` de la table `favorite_pairs` le garantit même entre deux requêtes simultanées. Un autre utilisateur peut ajouter la même paire.
+- La liste est un tableau JSON, vide sans favori, trié par devise source puis cible ; jamais mise en cache (`Cache-Control: no-store, private`). Les paires n'ont pas d'identifiant exposé : aucune route ne sert ni ne supprime une paire seule.
+
+L'ajout passe par le bus de commandes (`AddFavoritePairCommand`), la lecture par le bus de queries (`ListFavoritePairs`).
 
 ### Limitation de débit
 
@@ -388,8 +415,8 @@ flowchart TB
     end
 
     subgraph Bus["Symfony Messenger, synchrone"]
-        cmd["command.bus<br/>RegisterUser, ConvertCurrencyCommand"]
-        qry["query.bus<br/>ListCurrencies, ListConversions, GetUserProfile"]
+        cmd["command.bus<br/>RegisterUser, ConvertCurrencyCommand,<br/>AddFavoritePairCommand"]
+        qry["query.bus<br/>ListCurrencies, ListConversions, GetUserProfile,<br/>ListFavoritePairs"]
         evt["event.bus<br/>ConversionPerformed"]
     end
 
@@ -399,8 +426,8 @@ flowchart TB
     end
 
     subgraph Domain["Domaine — src/Domain"]
-        model["User, Money, Currency,<br/>ExchangeRate, Conversion"]
-        ports[["Ports : UserRepository, PasswordHasher,<br/>ExchangeRateProvider, CurrencyCatalog,<br/>ConversionHistory"]]
+        model["User, Money, Currency,<br/>ExchangeRate, Conversion, FavoritePair"]
+        ports[["Ports : UserRepository, PasswordHasher,<br/>ExchangeRateProvider, CurrencyCatalog,<br/>ConversionHistory, FavoritePairRepository"]]
     end
 
     subgraph Infra["Adaptateurs de sortie — src/Infrastructure"]

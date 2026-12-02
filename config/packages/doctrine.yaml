@@ -18,6 +18,7 @@ doctrine:
             hashed_password: App\Infrastructure\Persistence\Doctrine\Type\HashedPasswordType
             conversion_id: App\Infrastructure\Persistence\Doctrine\Type\ConversionIdType
             currency: App\Infrastructure\Persistence\Doctrine\Type\CurrencyType
+            favorite_pair_id: App\Infrastructure\Persistence\Doctrine\Type\FavoritePairIdType
     orm:
         validate_xml_mapping: true
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
@@ -36,6 +37,13 @@ doctrine:
                 dir: '%kernel.project_dir%/src/Infrastructure/Persistence/Doctrine/ConversionMapping'
                 prefix: 'App\Domain\Conversion'
                 alias: Conversion
+            # Paires favorites (RFL-30)
+            Favorite:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/Infrastructure/Persistence/Doctrine/FavoriteMapping'
+                prefix: 'App\Domain\Favorite'
+                alias: Favorite
             # Refresh tokens (RFL-9) : entité de l'Infrastructure, qui hérite de la superclasse
             # mappée de Gesdinet (son propre mapping XML, chargé ci-dessous)
             RefreshToken:
