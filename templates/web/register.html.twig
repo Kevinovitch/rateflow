@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Inscription — RateFlow{% endblock %}
+
+{% block body %}
+    <h1>Inscription</h1>
+
+    {{ form_start(form, {attr: {novalidate: 'novalidate'}}) }}
+        {{ form_errors(form) }}
+        {{ form_row(form.email) }}
+        {{ form_row(form.password) }}
+        <button type="submit">Créer mon compte</button>
+    {{ form_end(form) }}
+
+    <p>Déjà inscrit ? <a href="{{ path('web_login') }}">Se connecter</a></p>
+{% endblock %}

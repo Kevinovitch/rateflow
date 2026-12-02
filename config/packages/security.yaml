@@ -1,5 +1,6 @@
 # Authentification de l'API (RFL-9, docs/adr/0009-jwt-sans-etat-refresh-token.md) : access token JWT
-# sans état (Lexik) et refresh token à usage unique (Gesdinet). Le Domain et l'Application
+# sans état (Lexik) et refresh token à usage unique (Gesdinet). Le front (firewall main, RFL-26) est en
+# session avec CSRF (docs/adr/0020-deux-firewalls-session-et-jwt.md). Le Domain et l'Application
 # ignorent Symfony Security (deptrac.yaml) : SecurityUser et SecurityUserProvider les adaptent.
 security:
     password_hashers:
@@ -45,11 +46,29 @@ security:
             # exige aussi l'access token (le logout passe avant access_control)
             logout:
                 path: api_v1_logout
-        # Front Twig (RFL-25) : session, utilisateur chargé seulement si une page le demande (lazy).
-        # Aucun authentificateur pour l'instant : la connexion par formulaire viendra avec sa page.
+        # Front Twig (RFL-25, RFL-26, docs/adr/0020-deux-firewalls-session-et-jwt.md) : session,
+        # utilisateur chargé seulement si une page le demande (lazy). Même provider que l'api.
         main:
             lazy: true
             provider: app_users
+            # Point d'entrée : une page protégée sans session redirige vers /connexion
+            form_login:
+                login_path: web_login
+                check_path: web_login
+                username_parameter: email
+                password_parameter: password
+                enable_csrf: true
+                default_target_path: web_conversion
+            # Mêmes limites et même stockage Redis que l'api (RFL-19), compteurs propres au firewall
+            login_throttling:
+                max_attempts: '%app.rate_limit.login.max_attempts%'
+                interval: '%app.rate_limit.login.interval%'
+                cache_pool: cache.rate_limiter
+            # POST seulement (route web_logout), avec le jeton CSRF « logout »
+            logout:
+                path: web_logout
+                target: web_login
+                enable_csrf: true
 
     # Seule la première règle qui correspond s'applique. /health est hors du firewall api.
     access_control:
@@ -61,3 +80,5 @@ security:
         - { path: ^/api/v1(/index(\.[^/]+)?)?$, roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
         - { path: ^/api/v1/(contexts|\.well-known/genid|validation_errors)/, roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
         - { path: ^/api/v1(/|$), roles: IS_AUTHENTICATED_FULLY }
+        # Front (RFL-26) : sans session, redirection vers /connexion (point d'entrée form_login)
+        - { path: ^/conversion$, roles: ROLE_USER }

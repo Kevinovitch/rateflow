@@ -41,6 +41,18 @@ docker compose exec php bin/console importmap:install
 
 En développement, les assets sont servis à la volée. L'image de production les compile au build (`importmap:install` puis `asset-map:compile`, dans `public/assets/` avec des noms versionnés), et nginx les sert directement.
 
+Pages :
+
+| Route | Rôle | Ticket |
+|---|---|---|
+| `/` | Accueil | RFL-25 |
+| `/inscription` | Inscription (adresse e-mail et mot de passe) : connexion automatique, message « Compte créé » et redirection vers `/conversion` | RFL-26 |
+| `/connexion` | Connexion ; « Identifiants invalides » en cas d'échec, puis redirection vers `/conversion` | RFL-26 |
+| `/conversion` | Conversion (réservée aux utilisateurs connectés : sinon redirection vers `/connexion`) | RFL-26 |
+| `/deconnexion` | Déconnexion, en `POST` seulement (bouton « Se déconnecter » du menu), puis redirection vers `/connexion` | RFL-26 |
+
+Le front a son propre firewall, `main`, **en session** avec jetons CSRF (inscription, connexion, déconnexion) et limitation des échecs de connexion dans Redis ; l'API garde le sien, `api`, en JWT. Les deux partagent le même provider d'utilisateurs et les mêmes cas d'usage : un compte créé sur le front se connecte à l'API, et inversement. L'inscription envoie la même commande, `RegisterUser`, sur le bus de commandes ([ADR 0020](docs/adr/0020-deux-firewalls-session-et-jwt.md)). Les messages des composants Symfony (validation, sécurité) sont en français sur le front, en anglais dans l'API.
+
 ## Tests
 
 Les tests tournent dans le conteneur `php` (`make test`, ou `make qa` pour l'ensemble des contrôles). Les tests d'intégration et fonctionnels utilisent une base dédiée, `rateflow_test`, sur le même serveur PostgreSQL que la base de développement `rateflow`, qu'ils ne modifient jamais (suffixe `_test` de l'environnement `test`, [config/packages/doctrine.yaml](config/packages/doctrine.yaml)).

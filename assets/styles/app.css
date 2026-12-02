@@ -34,3 +34,14 @@
     margin: 0;
     padding: 0 0.5rem;
 }
+
+/* Bouton de déconnexion du menu (RFL-26) : un formulaire POST aligné sur les liens */
+nav form.logout {
+    margin: 0;
+}
+
+nav form.logout button {
+    width: auto;
+    margin: 0;
+    padding: 0.25rem 0.75rem;
+}

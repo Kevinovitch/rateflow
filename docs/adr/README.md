@@ -25,6 +25,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0017](0017-limitation-de-debit.md) | Limitation de débit : compteurs Redis, conversions par utilisateur, échecs de connexion | Partiellement remplacé par [0019](0019-journaux-json-et-correlation.md) (IP du client derrière l'équilibreur) |
 | [0018](0018-cles-jwt-dans-secrets-manager.md) | Clés JWT de production dans Secrets Manager, hors de l'état Terraform | Accepté |
 | [0019](0019-journaux-json-et-correlation.md) | Journaux JSON vers CloudWatch, identifiant de corrélation et proxies de confiance | Accepté, remplace partiellement [0017](0017-limitation-de-debit.md) (IP du client derrière l'équilibreur) |
+| [0020](0020-deux-firewalls-session-et-jwt.md) | Deux firewalls, session pour le front et JWT pour l'API, cas d'usage partagés | Accepté |
 
 ## Mode d'emploi
 

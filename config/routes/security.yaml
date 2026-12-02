@@ -11,3 +11,11 @@ api_v1_token_refresh:
 api_v1_logout:
     path: /api/v1/logout
     methods: [POST]
+
+# Déconnexion du front (firewall main, RFL-26) : interceptée par le firewall, en POST seulement
+# (formulaire avec jeton CSRF du menu, templates/base.html.twig)
+web_logout:
+    path: /deconnexion
+    methods: [POST]
+    defaults:
+        _locale: fr

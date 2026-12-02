@@ -6,9 +6,14 @@ namespace App\Tests\Unit\Application\User;
 
 use App\Application\User\RegisterUser;
 use App\Application\User\RegisterUserHandler;
+use App\Application\User\RegistrationRefusal;
+use App\Application\User\RegistrationRefused;
 use App\Domain\User\Email;
 use App\Domain\User\Exception\EmailAlreadyUsed;
 use App\Domain\User\Exception\InvalidEmail;
+use App\Domain\User\User;
+use App\Domain\User\UserId;
+use App\Domain\User\UserRepository;
 use App\Tests\Double\FakePasswordHasher;
 use App\Tests\Double\FrozenClock;
 use App\Tests\Double\InMemoryUserRepository;
@@ -59,9 +64,11 @@ final class RegisterUserHandlerTest extends TestCase
 
         try {
             ($this->handler)(new RegisterUser('ALICE@example.com', 'another-Password-99'));
-            self::fail('Expected EmailAlreadyUsed.');
-        } catch (EmailAlreadyUsed $exception) {
+            self::fail('Expected RegistrationRefused.');
+        } catch (RegistrationRefused $exception) {
+            self::assertSame(RegistrationRefusal::EmailAlreadyUsed, $exception->reason);
             self::assertSame('The email address "alice@example.com" is already used.', $exception->getMessage());
+            self::assertInstanceOf(EmailAlreadyUsed::class, $exception->getPrevious());
         }
 
         self::assertSame([], $this->hasher->hashed);
@@ -72,12 +79,58 @@ final class RegisterUserHandlerTest extends TestCase
 
     public function testRejectsMalformedEmail(): void
     {
-        $this->expectException(InvalidEmail::class);
-
         try {
             ($this->handler)(new RegisterUser('not-an-email', self::PASSWORD));
-        } finally {
-            self::assertSame([], $this->hasher->hashed);
+            self::fail('Expected RegistrationRefused.');
+        } catch (RegistrationRefused $exception) {
+            self::assertSame(RegistrationRefusal::InvalidEmail, $exception->reason);
+            self::assertInstanceOf(InvalidEmail::class, $exception->getPrevious());
+        }
+
+        self::assertSame([], $this->hasher->hashed);
+    }
+
+    /**
+     * Inscription simultanée : l'adresse était libre à la vérification, la contrainte d'unicité du
+     * dépôt refuse l'enregistrement.
+     */
+    public function testRejectsEmailTakenBetweenCheckAndSave(): void
+    {
+        $users = new class ($this->users) implements UserRepository {
+            public function __construct(private readonly UserRepository $inner) {}
+
+            public function nextIdentity(): UserId
+            {
+                return $this->inner->nextIdentity();
+            }
+
+            public function save(User $user): void
+            {
+                throw EmailAlreadyUsed::byAnotherUser($user->email());
+            }
+
+            public function ofId(UserId $id): ?User
+            {
+                return $this->inner->ofId($id);
+            }
+
+            public function ofEmail(Email $email): ?User
+            {
+                return $this->inner->ofEmail($email);
+            }
+
+            public function existsByEmail(Email $email): bool
+            {
+                return false;
+            }
+        };
+        $handler = new RegisterUserHandler($users, $this->hasher, new FrozenClock($this->now));
+
+        try {
+            $handler(new RegisterUser('alice@example.com', self::PASSWORD));
+            self::fail('Expected RegistrationRefused.');
+        } catch (RegistrationRefused $exception) {
+            self::assertSame(RegistrationRefusal::EmailAlreadyUsed, $exception->reason);
         }
     }
 }

@@ -13,10 +13,12 @@ use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
 /**
- * Charge les utilisateurs du firewall api par leur adresse e-mail, via le port UserRepository (RFL-9).
+ * Charge les utilisateurs des firewalls api (RFL-9) et main (RFL-26) par leur adresse e-mail, via le
+ * port UserRepository.
  *
- * Utilisé à la connexion (json_login), à chaque requête authentifiée par JWT (claim « username »)
- * et au refresh (« username » du refresh token) : un utilisateur supprimé perd l'accès aussitôt.
+ * Utilisé à la connexion (json_login, form_login), à chaque requête authentifiée par JWT (claim
+ * « username »), au refresh (« username » du refresh token) et à chaque requête du front en session
+ * (refreshUser) : un utilisateur supprimé perd l'accès aussitôt.
  *
  * @implements UserProviderInterface<SecurityUser>
  */
@@ -49,7 +51,7 @@ final readonly class SecurityUserProvider implements UserProviderInterface
     }
 
     /**
-     * Le firewall est sans état : rien n'est rechargé depuis une session. Implémenté pour le contrat.
+     * Recharge l'utilisateur gardé en session par le firewall main (l'api, sans état, ne l'appelle pas).
      */
     public function refreshUser(UserInterface $user): SecurityUser
     {

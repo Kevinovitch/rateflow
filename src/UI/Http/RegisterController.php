@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\UI\Http;
 
+use App\Application\Bus\CommandBus;
 use App\Application\User\RegisterUser;
-use App\Application\User\RegisterUserHandler;
+use App\Application\User\RegistrationRefusal;
+use App\Application\User\RegistrationRefused;
 use App\Domain\User\Email;
-use App\Domain\User\Exception\EmailAlreadyUsed;
-use App\Domain\User\Exception\InvalidEmail;
 use App\UI\Http\Request\RegisterRequest;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -24,7 +24,9 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
  *
  * Toute erreur sur les données reçues est un 422 au même format : une violation par champ,
  * rendue en Problem Details par App\UI\Api\ProblemDetailsExceptionListener. Les erreurs
- * de validation sont levées par MapRequestPayload, les refus du Domain sont traduits ici.
+ * de validation sont levées par MapRequestPayload, les refus du Domain (RegistrationRefused) sont
+ * traduits ici. RegisterUser passe par le bus de commandes, comme depuis le front (RFL-26,
+ * docs/adr/0020-deux-firewalls-session-et-jwt.md).
  */
 final readonly class RegisterController
 {
@@ -33,19 +35,20 @@ final readonly class RegisterController
     public const string INVALID_EMAIL_ERROR = '3f9a8b7c-6d5e-4f1a-8b2c-9d0e1f2a3b4c';
 
     public function __construct(
-        private RegisterUserHandler $registerUser,
+        private CommandBus $commandBus,
     ) {}
 
     #[Route('/api/v1/register', name: 'api_v1_register', methods: ['POST'], format: 'json')]
     public function __invoke(#[MapRequestPayload(acceptFormat: 'json')] RegisterRequest $request): JsonResponse
     {
         try {
-            $id = ($this->registerUser)(new RegisterUser($request->email, $request->password));
-        } catch (EmailAlreadyUsed) {
-            throw $this->emailViolation($request, 'This email address is already used.', self::EMAIL_ALREADY_USED_ERROR);
-        } catch (InvalidEmail) {
-            // Adresse acceptée par la contrainte Email mais refusée par le Domain
-            throw $this->emailViolation($request, 'This value is not a valid email address.', self::INVALID_EMAIL_ERROR);
+            $id = $this->commandBus->dispatch(new RegisterUser($request->email, $request->password));
+        } catch (RegistrationRefused $exception) {
+            throw match ($exception->reason) {
+                RegistrationRefusal::EmailAlreadyUsed => $this->emailViolation($request, 'This email address is already used.', self::EMAIL_ALREADY_USED_ERROR),
+                // Adresse acceptée par la contrainte Email mais refusée par le Domain
+                RegistrationRefusal::InvalidEmail => $this->emailViolation($request, 'This value is not a valid email address.', self::INVALID_EMAIL_ERROR),
+            };
         }
 
         // Jamais l'empreinte du mot de passe : seulement l'identifiant et l'adresse normalisée

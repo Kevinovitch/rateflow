@@ -18,12 +18,22 @@
                 {# Seulement des liens vers des routes existantes : chaque page ajoutera le sien #}
                 {% set authenticated = is_granted('IS_AUTHENTICATED') %}
                 <ul data-menu="{{ authenticated ? 'authenticated' : 'anonymous' }}">
-                    <li><a href="{{ path('web_home') }}"{% if app.current_route == 'web_home' %} aria-current="page"{% endif %}>Accueil</a></li>
+                    {% set links = authenticated
+                        ? {web_home: 'Accueil', web_conversion: 'Conversion'}
+                        : {web_home: 'Accueil', web_login: 'Connexion', web_register: 'Inscription'} %}
+                    {% for route, label in links %}
+                        <li><a href="{{ path(route) }}"{% if app.current_route == route %} aria-current="page"{% endif %}>{{ label }}</a></li>
+                    {% endfor %}
                     {% if authenticated %}
-                        {# Conversion, Historique, Déconnexion : avec leurs pages (RFL-26 à RFL-28) #}
+                        {# Historique : avec sa page (RFL-28) #}
                         <li><small>Connecté : {{ app.user.userIdentifier }}</small></li>
-                    {% else %}
-                        {# Connexion, Inscription : avec leurs pages (RFL-26 à RFL-28) #}
+                        <li>
+                            {# Déconnexion en POST avec jeton CSRF (firewall main, RFL-26) #}
+                            <form method="post" action="{{ path('web_logout') }}" class="logout">
+                                <input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}">
+                                <button type="submit" class="secondary outline">Se déconnecter</button>
+                            </form>
+                        </li>
                     {% endif %}
                 </ul>
             </nav>
