@@ -44,6 +44,7 @@ Routes :
 | `POST` | `/api/v1/logout` | Déconnexion (access token et `{"refresh_token": "..."}`) : `204`, le refresh token est invalidé ; `204` aussi s'il est inconnu ou déjà invalidé, `400` s'il manque | RFL-10 |
 | `GET` | `/api/v1/me` | Utilisateur connecté : `200` avec `id` et `email` | RFL-9 |
 | `GET` | `/api/v1/currencies` | Devises proposées à la conversion, triées par code : `200` avec une collection JSON-LD dont chaque membre a un `code` et un `name`, sans pagination. Paramètre facultatif `search` (voir [Liste des devises](#liste-des-devises)) | RFL-13 |
+| `POST` | `/api/v1/conversions` | Conversion d'un montant (`{"amount": "100", "source": "EUR", "target": "USD"}`) : `200` avec `amount`, `currency`, `rate`, `rateDate`, `source` et `target` (voir [Conversion](#conversion)) | RFL-14 |
 
 ## Authentification
 
@@ -115,6 +116,7 @@ Statuts couverts à terme :
 | 503 | Aucun taux disponible : Frankfurter indisponible et aucun dernier taux connu (`ExchangeRateUnavailable`) | RFL-11, RFL-12 |
 | 422 | Paramètre `search` de la liste des devises de plus de 50 caractères | RFL-13 |
 | 503 | Liste des devises indisponible : Frankfurter indisponible et aucune dernière liste connue (`CurrencyCatalogUnavailable`) | RFL-13 |
+| 422 | Conversion : montant ou devise refusés, une violation par champ (`amount`, `source`, `target`) | RFL-14 |
 
 ## Taux de change
 
@@ -171,9 +173,31 @@ curl -s 'http://localhost:8080/api/v1/currencies?search=dol' -H "Authorization: 
 
 La requête passe par le bus de queries synchrone de Symfony Messenger (`query.bus`, [ADR 0012](docs/adr/0012-messenger-bus-de-queries.md)).
 
+### Conversion
+
+`POST /api/v1/conversions` (access token requis) convertit un montant au taux de change le plus récent :
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/conversions -H "Authorization: Bearer $TOKEN" \
+    -H 'Content-Type: application/json' -d '{"amount": "100", "source": "EUR", "target": "USD"}'
+```
+
+```json
+{"amount": "108.50", "currency": "USD", "rate": "1.085", "rateDate": "2026-12-01", "source": "EUR", "target": "USD"}
+```
+
+- `amount` est une **chaîne** décimale (`"100"`, `"12.50"`) : un nombre JSON (`100`) est refusé (`422`, `This value should be of type string.`), car un float perdrait la valeur exacte. Il doit être strictement positif, avoir au plus le nombre de décimales de la devise source (`"100.123"` EUR est refusé, jamais arrondi) et ne pas dépasser `1000000000` ([ADR 0014](docs/adr/0014-bus-de-commandes-et-d-evenements.md)).
+- `source` et `target` : codes ISO 4217 en majuscules, parmi les devises de `GET /api/v1/currencies`. Sinon : `422` avec une violation ciblant le champ.
+- Réponse : montant converti (`amount`, dans la devise `currency`, la devise cible), arrondi au demi pair à la précision de la devise cible ; `rate` est le taux exact appliqué, jamais arrondi, et `rateDate` sa date. Montants et taux sont des chaînes.
+- `source` égale à `target` : taux `"1"`, daté du jour, sans appel à Frankfurter.
+- Taux indisponible (Frankfurter indisponible et aucun dernier taux connu) : `503` Problem Details ; paire que la BCE ne cote pas : `422`.
+- Rien n'est enregistré (l'historique viendra avec RFL-15) : `200`, sans en-tête `Location`.
+
+La conversion passe par le bus de commandes synchrone (`command.bus`), qui rend son résultat ; chaque conversion réussie publie l'événement `ConversionPerformed` sur `event.bus`, sans écouteur pour l'instant ([ADR 0014](docs/adr/0014-bus-de-commandes-et-d-evenements.md)).
+
 ## Décisions d'architecture
 
-Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/adr/) : architecture hexagonale et DDD léger, usage de brick/money dans le domaine, bus de queries Messenger…
+Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/adr/) : architecture hexagonale et DDD léger, usage de brick/money dans le domaine, bus de queries, de commandes et d'événements Messenger…
 
 ## Intégration continue
 

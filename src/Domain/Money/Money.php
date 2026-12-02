@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Domain\Money;
 
+use App\Domain\Money\Exception\CurrencyMismatch;
 use App\Domain\Money\Exception\InvalidAmount;
 use Brick\Math\Exception\RoundingNecessaryException;
 use Brick\Money\Currency as BrickCurrency;
@@ -54,6 +55,28 @@ final readonly class Money
     public function currency(): Currency
     {
         return $this->currency;
+    }
+
+    /**
+     * Strictement supérieur à zéro.
+     */
+    public function isPositive(): bool
+    {
+        return $this->money->isPositive();
+    }
+
+    /**
+     * Comparaison exacte, sans passer par un float.
+     *
+     * @throws CurrencyMismatch si les deux montants ne sont pas dans la même devise
+     */
+    public function isGreaterThan(self $other): bool
+    {
+        if (!$this->currency->equals($other->currency)) {
+            throw CurrencyMismatch::cannotCompare($this->currency, $other->currency);
+        }
+
+        return $this->money->isGreaterThan($other->money);
     }
 
     public function equals(self $other): bool

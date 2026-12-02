@@ -19,6 +19,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0011](0011-cache-des-taux-et-repli.md) | Cache des taux de change et repli sur le dernier taux connu | Accepté |
 | [0012](0012-messenger-bus-de-queries.md) | Symfony Messenger et bus de queries synchrone | Accepté |
 | [0013](0013-frankfurter-api-v2-taux-bce.md) | API v2 de Frankfurter, restreinte aux taux de la BCE | Accepté |
+| [0014](0014-bus-de-commandes-et-d-evenements.md) | Bus de commandes et d'événements, commande qui renvoie son résultat | Accepté |
 
 ## Mode d'emploi
 
