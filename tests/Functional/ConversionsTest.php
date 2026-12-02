@@ -119,9 +119,9 @@ final class ConversionsTest extends WebTestCase
         // Toute ligne est refusée par PostgreSQL : l'échec traverse le vrai dépôt Doctrine
         $this->connection()->executeStatement(sprintf('ALTER TABLE conversions ADD CONSTRAINT %s CHECK (false) NOT VALID', self::FAILING_CONSTRAINT));
 
-        $log = $this->capturingErrorLog(function () use ($token): void {
-            $this->convert($token, ['amount' => '100', 'source' => 'EUR', 'target' => 'USD']);
-        });
+        KernelServices::capturedLogs()->clear();
+        $this->convert($token, ['amount' => '100', 'source' => 'EUR', 'target' => 'USD']);
+        $logs = KernelServices::capturedLogs();
 
         self::assertResponseStatusCodeSame(200);
         self::assertSame(
@@ -129,8 +129,15 @@ final class ConversionsTest extends WebTestCase
             $this->json(),
         );
         self::assertSame(0, $this->conversionCount());
-        self::assertStringContainsString('[error] Conversion not recorded in the history: Doctrine\\DBAL\\Exception\\DriverException.', $log);
-        self::assertStringNotContainsString('108.5', $log);
+        self::assertTrue($logs->hasErrorThatContains('Conversion not recorded in the history: Doctrine\\DBAL\\Exception\\DriverException.'));
+        // Hors canal doctrine (requêtes SQL en debug, jamais journalisé en production : ADR 0019)
+        foreach ($logs->getRecords() as $record) {
+            if ('doctrine' === $record->channel) {
+                continue;
+            }
+            self::assertIsString($record->formatted);
+            self::assertStringNotContainsString('108.5', $record->formatted);
+        }
     }
 
     public function testSameCurrencyConvertsAtRateOneWithoutAskingForARate(): void
@@ -390,29 +397,6 @@ final class ConversionsTest extends WebTestCase
         self::assertIsInt($count);
 
         return $count;
-    }
-
-    /**
-     * Exécute $action en redirigeant error_log(), sortie du logger par défaut de Symfony, vers un
-     * fichier temporaire, et renvoie ce qui y a été écrit.
-     */
-    private function capturingErrorLog(callable $action): string
-    {
-        $file = tempnam(sys_get_temp_dir(), 'rateflow-log-');
-        self::assertIsString($file);
-        $previous = ini_set('error_log', $file);
-
-        try {
-            $action();
-        } finally {
-            ini_set('error_log', false === $previous ? '' : $previous);
-        }
-
-        $log = file_get_contents($file);
-        unlink($file);
-        self::assertIsString($log);
-
-        return $log;
     }
 
     private function connection(): Connection

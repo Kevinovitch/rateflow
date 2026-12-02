@@ -294,6 +294,51 @@ curl -s 'http://localhost:8080/api/v1/conversions?page=2&itemsPerPage=10' \
 
 La requête passe par le bus de queries (`query.bus`) ; la lecture est faite en SQL par Doctrine DBAL, séparée de l'écriture, sur l'index `(user_id, performed_at DESC)` ([ADR 0016](docs/adr/0016-lecture-de-l-historique-des-conversions.md)).
 
+## Journaux et corrélation
+
+Chaque requête HTTP porte un identifiant de corrélation ([ADR 0019](docs/adr/0019-journaux-json-et-correlation.md)) : l'en-tête `X-Request-Id` reçu s'il est valide (lettres, chiffres, `.`, `_`, `-`, 128 caractères au plus, commençant par une lettre ou un chiffre), sinon un UUID généré. Il est renvoyé dans l'en-tête `X-Request-Id` de **toute** réponse, erreurs Problem Details comprises, et ajouté à chaque ligne de journal écrite pendant la requête (`extra.request_id`). Donnez-le pour signaler un problème :
+
+```bash
+curl -si http://localhost:8080/api/v1/inexistant -H 'X-Request-Id: abc' | grep -i x-request-id
+# X-Request-Id: abc
+```
+
+Les exceptions 4xx (401, 404, 405, 422, 429…) sont des erreurs du client, journalisées en `info` ; les 5xx restent en `critical`.
+
+**Où lire les journaux**
+
+| Environnement | Emplacement | Format |
+|---|---|---|
+| dev | `var/log/dev.log` (`docker compose exec php tail -f var/log/dev.log`) | texte, `{"request_id":"…"}` en fin de ligne |
+| test | `var/log/test.log`, et en mémoire pour les tests (handler `captured`) | texte / JSON |
+| prod | stderr du conteneur `app`, envoyé par le pilote awslogs d'ECS au groupe CloudWatch `/ecs/rateflow/app` (rétention 7 jours) | une ligne JSON par entrée |
+
+Ligne réelle de l'environnement `prod` (`GET /api/v1/inexistant` avec `X-Request-Id: abc`, exception abrégée) :
+
+```json
+{"message":"Uncaught PHP Exception Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException: \"No route found for \"GET http://localhost/api/v1/inexistant\"\" at RouterListener.php line 187","context":{"exception":{"class":"Symfony\\Component\\HttpKernel\\Exception\\NotFoundHttpException","…":"…"}},"level":200,"level_name":"INFO","channel":"request","datetime":"2026-12-02T05:01:31.769859+00:00","extra":{"request_id":"abc"}}
+```
+
+**Retrouver une requête dans CloudWatch Logs Insights** (console AWS, CloudWatch > Logs Insights, groupe `/ecs/rateflow/app`) : Logs Insights découvre les champs des lignes JSON, `extra.request_id` compris.
+
+```
+fields @timestamp, level_name, channel, message
+| filter extra.request_id = "abc"
+| sort @timestamp asc
+```
+
+Les erreurs serveur de la dernière heure, avec leur identifiant :
+
+```
+fields @timestamp, extra.request_id, message
+| filter level >= 500
+| sort @timestamp desc
+```
+
+En ligne de commande : `aws logs tail /ecs/rateflow/app --region eu-west-3 --since 15m --filter-pattern '{ $.extra.request_id = "abc" }'`. Les lignes non JSON du même groupe (journal d'accès de PHP-FPM) sont ignorées par ces filtres ; le journal d'accès de nginx est dans `/ecs/rateflow/web`.
+
+**Adresse du client** : derrière l'ALB, Symfony lit `X-Forwarded-For`, `-Proto` et `-Port` seulement si la requête vient d'un proxy de confiance, variable `TRUSTED_PROXIES` (vide en local ; bloc CIDR du VPC en production, posé par la définition de tâche).
+
 ## Décisions d'architecture
 
 Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/adr/) : architecture hexagonale et DDD léger, usage de brick/money dans le domaine, bus de queries, de commandes et d'événements Messenger…

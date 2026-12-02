@@ -84,6 +84,15 @@ resource "aws_iam_role" "task" {
 # Définition de tâche
 
 locals {
+  # Variables non sensibles du conteneur app. TRUSTED_PROXIES (ADR 0019) : l'ALB est dans le VPC, ses
+  # adresses changent ; Symfony ne croit X-Forwarded-For, -Proto et -Port que des requêtes venues de ce bloc
+  app_environment = [
+    { name = "APP_ENV", value = "prod" },
+    { name = "TRUSTED_PROXIES", value = var.vpc_cidr },
+  ]
+
+  # Pilote awslogs : stdout et stderr de chaque conteneur vont à son groupe CloudWatch (logs.tf). Le
+  # conteneur app y écrit une ligne JSON par record Monolog (ADR 0019)
   log_configuration = {
     for container in ["app", "web"] : container => {
       logDriver = "awslogs"
@@ -113,12 +122,10 @@ resource "aws_ecs_task_definition" "main" {
 
   container_definitions = jsonencode([
     {
-      name      = "app"
-      image     = "${aws_ecr_repository.main["app"].repository_url}:${var.image_tag}"
-      essential = true
-      environment = [
-        { name = "APP_ENV", value = "prod" },
-      ]
+      name        = "app"
+      image       = "${aws_ecr_repository.main["app"].repository_url}:${var.image_tag}"
+      essential   = true
+      environment = local.app_environment
       # Lus dans Secrets Manager par le rôle d'exécution au démarrage de la tâche. Les clés JWT
       # arrivent par leur contenu (PEM) dans JWT_SECRET_KEY et JWT_PUBLIC_KEY : Lexik l'accepte
       # tel quel, aucun fichier n'est écrit dans le conteneur (ADR 0018)
