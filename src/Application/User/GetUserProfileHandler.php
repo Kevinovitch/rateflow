@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\User;
 
+use App\Application\Bus\QueryHandler;
 use App\Domain\User\Email;
 use App\Domain\User\Exception\InvalidEmail;
 use App\Domain\User\UserRepository;
@@ -14,7 +15,7 @@ use App\Domain\User\UserRepository;
  * L'appelant fournit l'adresse de l'utilisateur authentifié : l'Application ignore
  * comment il a été authentifié.
  */
-final readonly class GetUserProfileHandler
+final readonly class GetUserProfileHandler implements QueryHandler
 {
     public function __construct(
         private UserRepository $users,

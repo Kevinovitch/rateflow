@@ -18,6 +18,7 @@ L'Application ne dépend d'aucun vendor ([ADR 0001](0001-architecture-hexagonale
 - **Un handler renvoie un modèle de lecture** de l'Application (par exemple `CurrencyView`, en chaînes), jamais un objet du Domain.
 - Premier usage : `ListCurrencies` / `ListCurrenciesHandler`, envoyée par `CurrencyCollectionProvider` (RFL-13).
 - **Hors de ce ticket** : `GetUserProfile` est encore appelée directement par `MeController` ; un ticket dédié l'alignera sur le bus. Le bus de commandes (`command.bus`) viendra avec RFL-14, la première écriture qui en a besoin.
+- `GetUserProfile` est alignée sur le bus en RFL-47 : `MeController` l'envoie par `QueryBus` et n'appelle plus `GetUserProfileHandler` directement.
 
 ## Alternatives
 

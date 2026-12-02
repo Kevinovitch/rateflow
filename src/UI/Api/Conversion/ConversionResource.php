@@ -12,7 +12,6 @@ use ApiPlatform\OpenApi\Model\Operation as OpenApiOperation;
 use ApiPlatform\OpenApi\Model\Parameter as OpenApiParameter;
 use App\Application\History\ConversionView;
 use App\Application\History\ListConversions;
-use App\Application\History\ListConversionsHandler;
 
 /**
  * Conversion de l'historique de l'utilisateur authentifié (RFL-16) : GET /api/v1/conversions, en
@@ -50,7 +49,7 @@ use App\Application\History\ListConversionsHandler;
                     ListConversions::PAGE,
                     'query',
                     'Page number, from 1.',
-                    schema: ['type' => 'integer', 'minimum' => 1, 'default' => ListConversionsHandler::DEFAULT_PAGE],
+                    schema: ['type' => 'integer', 'minimum' => 1, 'default' => ListConversions::DEFAULT_PAGE],
                 ),
                 new OpenApiParameter(
                     ListConversions::ITEMS_PER_PAGE,
@@ -59,8 +58,8 @@ use App\Application\History\ListConversionsHandler;
                     schema: [
                         'type' => 'integer',
                         'minimum' => 1,
-                        'maximum' => ListConversionsHandler::MAX_ITEMS_PER_PAGE,
-                        'default' => ListConversionsHandler::DEFAULT_ITEMS_PER_PAGE,
+                        'maximum' => ListConversions::MAX_ITEMS_PER_PAGE,
+                        'default' => ListConversions::DEFAULT_ITEMS_PER_PAGE,
                     ],
                 ),
             ]),

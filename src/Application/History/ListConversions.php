@@ -24,6 +24,11 @@ final readonly class ListConversions implements Query
     public const string FROM = 'from';
     public const string TO = 'to';
 
+    // Bornes de la pagination, appliquées par ListConversionsHandler
+    public const int DEFAULT_PAGE = 1;
+    public const int DEFAULT_ITEMS_PER_PAGE = 30;
+    public const int MAX_ITEMS_PER_PAGE = 100;
+
     /**
      * @param string      $userEmail    identifiant de connexion de l'utilisateur authentifié
      * @param string|null $page         numéro de page, à partir de 1
