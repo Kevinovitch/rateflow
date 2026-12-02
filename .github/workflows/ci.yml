@@ -237,6 +237,11 @@ jobs:
             exit 1
           fi
 
+      # Clés JWT fournies à l'exécution par Secrets Manager (RFL-44, ADR 0018) : aucun fichier .pem,
+      # .key, .p12, .pfx ni clé privée ne doit entrer dans une image
+      - name: Check no keys in images
+        run: docker/prod/check-no-keys.sh "$APP_IMAGE" "$WEB_IMAGE"
+
       - name: Smoke test
         run: |
           docker network create smoke

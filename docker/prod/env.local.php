@@ -2,7 +2,8 @@
 
 // Copié en /app/.env.local.php dans l'image de production : Symfony le charge à la place des
 // fichiers .env, exclus de l'image. Valeurs non sensibles uniquement ; les variables
-// d'environnement réelles l'emportent. DATABASE_URL, REDIS_URL et APP_SECRET n'ont
+// d'environnement réelles l'emportent. DATABASE_URL, REDIS_URL, APP_SECRET et les clés JWT
+// (JWT_SECRET_KEY, JWT_PUBLIC_KEY, JWT_PASSPHRASE : contenu des clés PEM, ADR 0018) n'ont
 // volontairement aucune valeur par défaut : leur absence à l'exécution est une erreur.
 return [
     'APP_ENV' => 'prod',

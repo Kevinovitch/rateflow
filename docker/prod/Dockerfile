@@ -4,7 +4,8 @@
 # Contexte de build : la racine du dépôt.
 #   docker build -f docker/prod/Dockerfile --target app -t rateflow-app:prod .
 #   docker build -f docker/prod/Dockerfile --target web -t rateflow-web:prod .
-# Aucun secret ici : DATABASE_URL, REDIS_URL et APP_SECRET sont fournis à l'exécution.
+# Aucun secret ici : DATABASE_URL, REDIS_URL, APP_SECRET et les clés JWT (JWT_SECRET_KEY,
+# JWT_PUBLIC_KEY, JWT_PASSPHRASE, ADR 0018) sont fournis à l'exécution.
 
 ARG PHP_VERSION=8.3
 ARG NGINX_VERSION=1.27
