@@ -50,7 +50,7 @@ Vérification express : `curl -s http://localhost:8080/health`, puis créer un c
 
 ## API
 
-Documentation interactive : **http://localhost:8080/api/v1/docs** (Swagger UI), spécification OpenAPI sur http://localhost:8080/api/v1/docs.jsonopenapi.
+Documentation interactive : **http://localhost:8080/api/v1/docs** (Swagger UI), spécification OpenAPI sur http://localhost:8080/api/v1/docs.jsonopenapi. Elle décrit aussi les routes servies hors d'API Platform (inscription, connexion, rafraîchissement du token, déconnexion, `POST /api/v1/conversions`, `GET /api/v1/me`) ; toutes les réponses d'erreur y référencent le schéma `ProblemDetails`.
 
 ### Exemples
 
