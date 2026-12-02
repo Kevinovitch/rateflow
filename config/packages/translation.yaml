@@ -1,0 +1,8 @@
+# Messages des composants Symfony (validateur, formulaires, sécurité) traduits pour le front (RFL-26) :
+# les routes de src/UI/Web sont en français (locale « fr »), l'API garde l'anglais par défaut.
+framework:
+    default_locale: en
+    enabled_locales: [en, fr]
+    translator:
+        default_path: '%kernel.project_dir%/translations'
+        fallbacks: [en]

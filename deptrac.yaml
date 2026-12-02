@@ -55,7 +55,8 @@ deptrac:
             - type: layer
               value: UIWeb
     # Front Twig (RFL-25), second adaptateur d'entrée : il ne passe que par l'Application (bus et
-    # vues), jamais par le Domain ni l'Infrastructure. Vendor pour le framework (routage, Twig).
+    # vues), jamais par le Domain ni l'Infrastructure. Vendor pour le framework (routage, Twig,
+    # formulaires) ; Security pour la connexion en session (RFL-26, docs/adr/0020-deux-firewalls-session-et-jwt.md).
     - name: UIWeb
       collectors:
         - type: directory
@@ -142,6 +143,7 @@ deptrac:
       - Vendor
     UIWeb:
       - Application
+      - Security
       - Vendor
     Tests:
       - Domain

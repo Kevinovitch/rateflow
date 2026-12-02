@@ -1,0 +1,10 @@
+# Jetons CSRF du front (RFL-26, docs/adr/0020-deux-firewalls-session-et-jwt.md) : stockés en session,
+# donc sans JavaScript ni contrôle des en-têtes Origin/Referer. Les jetons sans état de la recette
+# (stateless_token_ids) sont écartés : le front ne charge pas le contrôleur Stimulus qui les pose.
+# Formulaires Symfony (inscription, identifiant « submit »), connexion (« authenticate ») et
+# déconnexion (« logout ») ; l'API, en JWT sans cookie, n'en a pas besoin.
+framework:
+    csrf_protection: true
+    form:
+        csrf_protection:
+            token_id: submit
