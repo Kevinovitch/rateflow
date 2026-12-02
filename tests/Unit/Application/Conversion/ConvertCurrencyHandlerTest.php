@@ -10,6 +10,7 @@ use App\Application\Conversion\ConvertCurrencyCommand;
 use App\Application\Conversion\ConvertCurrencyHandler;
 use App\Application\Conversion\InvalidConversionInput;
 use App\Application\User\UnknownUser;
+use App\Application\User\UserIdResolver;
 use App\Domain\Money\Currency;
 use App\Domain\Money\CurrencyCatalog;
 use App\Domain\Money\Exception\CurrencyCatalogUnavailable;
@@ -257,7 +258,7 @@ final class ConvertCurrencyHandlerTest extends TestCase
     private function handler(?CurrencyCatalog $catalog = null): ConvertCurrencyHandler
     {
         return new ConvertCurrencyHandler(
-            $this->users,
+            new UserIdResolver($this->users),
             $catalog ?? new InMemoryCurrencyCatalog(...array_map(self::named(...), ['EUR', 'USD', 'JPY', 'GBP'])),
             $this->rates,
             $this->events,

@@ -22,6 +22,11 @@ parameters:
         read_timeout: 0.5
         retry_interval: 0
 
+    # Fuseau des jours des filtres from et to de GET /api/v1/conversions (RFL-16) : un jour va de
+    # 00:00 à 00:00 le lendemain dans ce fuseau, heure d'été comprise
+    # (docs/adr/0016-lecture-de-l-historique-des-conversions.md)
+    app.conversion_history.timezone: 'Europe/Paris'
+
 services:
     # default configuration for services in *this* file
     _defaults:
@@ -66,6 +71,11 @@ services:
     App\Domain\User\PasswordHasher: '@App\Infrastructure\Security\SymfonyPasswordHasher'
     App\Domain\Money\ExchangeRateProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider'
     App\Domain\Money\CurrencyCatalog: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog'
+
+    # Lecture de l'historique (RFL-16) : les jours des filtres sont ceux du fuseau configuré
+    App\Application\History\ListConversionsHandler:
+        arguments:
+            $timezone: '%app.conversion_history.timezone%'
 
     # Décoré par App\Infrastructure\ExchangeRate\Cache\CachedExchangeRateProvider (#[AsDecorator]) :
     # le port résout vers le cache, qui appelle Frankfurter
