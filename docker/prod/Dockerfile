@@ -73,15 +73,23 @@ COPY config/ config/
 COPY migrations/ migrations/
 COPY public/ public/
 COPY src/ src/
+# Front (RFL-25) : gabarits Twig et assets AssetMapper, sans Node
+COPY templates/ templates/
+COPY assets/ assets/
+COPY importmap.php ./
 COPY --from=vendor /app/vendor/ vendor/
 
 # Cache préchauffé et assets copiés au build ; le code reste à root, en lecture seule
 # pour l'utilisateur d'exécution, qui ne peut écrire que dans var/.
+# importmap:install télécharge les paquets JS/CSS de importmap.php (au build seulement) ;
+# asset-map:compile les écrit, versionnés, dans public/assets/ : aucun CDN à l'exécution (RFL-25).
 # Le warmup compile la configuration Doctrine (proxys ORM) qui exige DATABASE_URL : valeur
 # factice limitée à cette commande (ni ENV ni ARG, absente de l'image). Aucune connexion
 # n'est tentée, doctrine.dbal.server_version étant fixé (config/packages/doctrine.yaml).
 RUN DATABASE_URL='postgresql://build:build@127.0.0.1:5432/build' bin/console cache:warmup \
     && bin/console assets:install public --no-interaction \
+    && bin/console importmap:install \
+    && bin/console asset-map:compile \
     && chown -R app:app var
 
 USER app

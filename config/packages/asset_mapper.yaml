@@ -1,0 +1,19 @@
+framework:
+    asset_mapper:
+        # The paths to make available to the asset mapper.
+        paths:
+            - assets/
+        missing_import_mode: strict
+        # Assets publics d'API Platform (Swagger UI) : déjà copiés par assets:install dans public/bundles/,
+        # d'où la documentation les charge ; inutile de les recompiler dans public/assets/
+        excluded_patterns:
+            - '**/vendor/api-platform/**'
+        # Pas de polyfill es-module-shims, chargé sinon depuis un CDN (ga.jspm.io) : tous les assets
+        # sont servis par l'application (RFL-25). Les navigateurs sans importmap (antérieurs à 2023)
+        # affichent les pages, sans Stimulus.
+        importmap_polyfill: false
+
+when@prod:
+    framework:
+        asset_mapper:
+            missing_import_mode: warn

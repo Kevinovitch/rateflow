@@ -1,0 +1,17 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Accueil — RateFlow{% endblock %}
+
+{% block body %}
+    <hgroup>
+        <h1>RateFlow</h1>
+        <p>Convertissez des montants entre devises aux taux de référence publiés par la Banque centrale européenne.</p>
+    </hgroup>
+
+    <p>
+        RateFlow propose une application web et une API REST : inscription, conversion de montants
+        et historique de vos conversions.
+    </p>
+
+    <p><a href="{{ path('api_doc') }}">Documentation de l'API</a></p>
+{% endblock %}

@@ -43,3 +43,8 @@ composer.phar
 # Clés JWT : générées par "make jwt-keys", jamais commitées
 /config/jwt/
 ###< lexik/jwt-authentication-bundle ###
+
+###> symfony/asset-mapper ###
+/public/assets/
+/assets/vendor/
+###< symfony/asset-mapper ###

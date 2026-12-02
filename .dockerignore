@@ -18,6 +18,9 @@ vendor
 node_modules
 var
 public/bundles
+# AssetMapper (RFL-25) : paquets téléchargés et assets compilés pendant le build
+assets/vendor
+public/assets
 config/reference.php
 
 # Tests et outils de qualité

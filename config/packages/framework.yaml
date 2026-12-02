@@ -25,6 +25,6 @@ when@test:
         test: true
         session:
             storage_factory_id: session.storage.factory.mock_file
-        # Aucun appel réseau en test : tout client HTTP répond par App\Tests\Double\HttpResponses
-        http_client:
-            mock_response_factory: App\Tests\Double\HttpResponses
+        # Pas de mock_response_factory : il remplacerait le transport de tous les clients, y compris le
+        # client global d'AssetMapper (importmap:install, lancé par composer install en env test).
+        # Seul frankfurter.client est simulé, dans config/services.yaml (when@test).

@@ -47,8 +47,19 @@ deptrac:
           value: src/Infrastructure/.*
     - name: UI
       collectors:
+        - type: bool
+          must:
+            - type: directory
+              value: src/UI/.*
+          must_not:
+            - type: layer
+              value: UIWeb
+    # Front Twig (RFL-25), second adaptateur d'entrée : il ne passe que par l'Application (bus et
+    # vues), jamais par le Domain ni l'Infrastructure. Vendor pour le framework (routage, Twig).
+    - name: UIWeb
+      collectors:
         - type: directory
-          value: src/UI/.*
+          value: src/UI/Web/.*
     - name: Tests
       collectors:
         - type: directory
@@ -119,6 +130,9 @@ deptrac:
       - Security
       - Logger
       - Vendor
+    UIWeb:
+      - Application
+      - Vendor
     Tests:
       - Domain
       - ConversionHistoryPort
@@ -126,6 +140,7 @@ deptrac:
       - ConvertCurrency
       - Infrastructure
       - UI
+      - UIWeb
       - Brick
       - Security
       - Logger

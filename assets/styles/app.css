@@ -1,0 +1,36 @@
+/* Compléments à Pico.css (RFL-25) */
+
+.skip-link {
+    position: absolute;
+    left: -10000px;
+}
+
+.skip-link:focus {
+    position: static;
+}
+
+.flash {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 1rem;
+    border-left: 0.25rem solid var(--flash-color);
+}
+
+.flash p {
+    margin: 0;
+}
+
+.flash-success {
+    --flash-color: var(--pico-ins-color);
+}
+
+.flash-error {
+    --flash-color: var(--pico-del-color);
+}
+
+.flash button {
+    width: auto;
+    margin: 0;
+    padding: 0 0.5rem;
+}

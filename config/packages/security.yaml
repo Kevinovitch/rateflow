@@ -38,6 +38,11 @@ security:
             # exige aussi l'access token (le logout passe avant access_control)
             logout:
                 path: api_v1_logout
+        # Front Twig (RFL-25) : session, utilisateur chargé seulement si une page le demande (lazy).
+        # Aucun authentificateur pour l'instant : la connexion par formulaire viendra avec sa page.
+        main:
+            lazy: true
+            provider: app_users
 
     # Seule la première règle qui correspond s'applique. /health est hors du firewall api.
     access_control:
