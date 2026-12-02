@@ -1,8 +1,56 @@
 {% extends 'base.html.twig' %}
 
+{# Erreurs sous le champ (après le widget et l'aide), et non au-dessus comme dans le thème par défaut #}
+{% block form_row %}
+    {%- set widget_attr = help is not empty ? {attr: {'aria-describedby': id ~ '_help'}} : {} -%}
+    <div{% with {attr: row_attr} %}{{ block('attributes') }}{% endwith %}>
+        {{- form_label(form) -}}
+        {{- form_widget(form, widget_attr) -}}
+        {{- form_help(form) -}}
+        {{- form_errors(form) -}}
+    </div>
+{% endblock %}
+
 {% block title %}Conversion — RateFlow{% endblock %}
 
 {% block body %}
-    {# Formulaire de conversion : RFL-27 #}
     <h1>Conversion</h1>
+
+    {% if unavailable_message %}
+        <article class="flash flash-error" role="alert" data-unavailable>
+            <p>{{ unavailable_message }}</p>
+        </article>
+    {% endif %}
+
+    {% if form %}
+        {% form_theme form _self %}
+        {# data-controller="swap" posé par ConversionType : inversion des devises sans rechargement #}
+        {{ form_start(form, {attr: {novalidate: 'novalidate', class: 'conversion'}}) }}
+            {{ form_errors(form) }}
+            {{ form_row(form.amount) }}
+            <div class="currencies">
+                {{ form_row(form.source) }}
+                {# Caché sans JavaScript (le contrôleur l'affiche) : la page reste utilisable sans lui #}
+                <button type="button" class="secondary outline swap" hidden
+                        data-swap-target="button" data-action="swap#swap"
+                        aria-label="Inverser les devises source et cible" title="Inverser les devises">⇄</button>
+                {{ form_row(form.target) }}
+            </div>
+            <button type="submit">Convertir</button>
+        {{ form_end(form) }}
+    {% endif %}
+
+    {% if result %}
+        <section class="conversion-result" aria-labelledby="resultat" data-result>
+            <h2 id="resultat">Résultat</h2>
+            <p>
+                {{ amount|fr_decimal }} {{ result.source }} =
+                <strong data-converted>{{ result.amount|fr_decimal }} {{ result.currency }}</strong>
+            </p>
+            <p data-rate>
+                Taux : 1 {{ result.source }} = <data value="{{ result.rate }}">{{ result.rate|fr_rate }}</data> {{ result.target }},
+                du <time datetime="{{ result.rateDate }}">{{ result.rateDate|date('d/m/Y') }}</time>
+            </p>
+        </section>
+    {% endif %}
 {% endblock %}

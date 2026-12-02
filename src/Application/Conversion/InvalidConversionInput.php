@@ -5,19 +5,27 @@ declare(strict_types=1);
 namespace App\Application\Conversion;
 
 /**
- * Données de conversion refusées : un message par champ de la commande en erreur
+ * Données de conversion refusées : un message et un motif par champ de la commande en erreur
  * (ConvertCurrencyCommand::AMOUNT, SOURCE ou TARGET).
  */
 final class InvalidConversionInput extends \RuntimeException
 {
+    /** @var non-empty-array<string, string> champ => message */
+    private readonly array $errors;
+
+    /** @var non-empty-array<string, ConversionInputRefusal> champ => motif */
+    private readonly array $refusals;
+
     /**
-     * @param non-empty-array<string, string> $errors champ => message
+     * @param non-empty-array<string, array{ConversionInputRefusal, string}> $refusals champ => [motif, message]
      */
-    private function __construct(
-        private readonly array $errors,
-    ) {
+    private function __construct(array $refusals)
+    {
+        $this->refusals = array_map(static fn(array $refusal): ConversionInputRefusal => $refusal[0], $refusals);
+        $this->errors = array_map(static fn(array $refusal): string => $refusal[1], $refusals);
+
         $lines = [];
-        foreach ($errors as $field => $message) {
+        foreach ($this->errors as $field => $message) {
             $lines[] = $field . ': ' . $message;
         }
 
@@ -25,11 +33,11 @@ final class InvalidConversionInput extends \RuntimeException
     }
 
     /**
-     * @param non-empty-array<string, string> $errors champ => message
+     * @param non-empty-array<string, array{ConversionInputRefusal, string}> $refusals champ => [motif, message]
      */
-    public static function withErrors(array $errors): self
+    public static function withErrors(array $refusals): self
     {
-        return new self($errors);
+        return new self($refusals);
     }
 
     /**
@@ -38,5 +46,13 @@ final class InvalidConversionInput extends \RuntimeException
     public function errors(): array
     {
         return $this->errors;
+    }
+
+    /**
+     * @return non-empty-array<string, ConversionInputRefusal> champ => motif
+     */
+    public function refusals(): array
+    {
+        return $this->refusals;
     }
 }

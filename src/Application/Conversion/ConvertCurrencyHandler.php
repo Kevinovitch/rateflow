@@ -22,7 +22,7 @@ use App\Domain\Money\NamedCurrency;
 /**
  * Convertit un montant (RFL-14), puis publie ConversionPerformed.
  *
- * Validation, chaque refus ciblant son champ (InvalidConversionInput) :
+ * Validation, chaque refus ciblant son champ avec un message et un motif (InvalidConversionInput) :
  * - source et target : codes ISO 4217 en circulation, proposés par le catalogue des devises ;
  * - amount : chaîne décimale, au plus autant de décimales que la devise source, strictement positive
  *   et au plus MAX_AMOUNT (docs/adr/0014-bus-de-commandes-et-d-evenements.md). Vérifié seulement
@@ -114,8 +114,8 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
     }
 
     /**
-     * @param list<string>|null     $offered codes du catalogue, lus au premier besoin
-     * @param array<string, string> $errors
+     * @param list<string>|null                                    $offered codes du catalogue, lus au premier besoin
+     * @param array<string, array{ConversionInputRefusal, string}> $errors  champ => [motif, message]
      *
      * @throws CurrencyCatalogUnavailable
      */
@@ -124,7 +124,7 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
         try {
             $currency = Currency::of($code);
         } catch (InvalidCurrency) {
-            $errors[$field] = sprintf('"%s" is not a current ISO 4217 currency code (three uppercase letters, e.g. "EUR").', $code);
+            $errors[$field] = [ConversionInputRefusal::UnknownCurrency, sprintf('"%s" is not a current ISO 4217 currency code (three uppercase letters, e.g. "EUR").', $code)];
 
             return null;
         }
@@ -135,7 +135,7 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
         );
 
         if (!\in_array($currency->code(), $offered, true)) {
-            $errors[$field] = sprintf('The currency "%s" is not available for conversion.', $code);
+            $errors[$field] = [ConversionInputRefusal::UnavailableCurrency, sprintf('The currency "%s" is not available for conversion.', $code)];
 
             return null;
         }
@@ -144,14 +144,14 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
     }
 
     /**
-     * @param array<string, string> $errors
+     * @param array<string, array{ConversionInputRefusal, string}> $errors champ => [motif, message]
      */
     private function amount(string $value, Currency $currency, array &$errors): ?Money
     {
         $field = ConvertCurrencyCommand::AMOUNT;
 
         if (1 !== preg_match(self::DECIMAL_PATTERN, $value)) {
-            $errors[$field] = 'This value should be a decimal number written as a string, e.g. "100.50".';
+            $errors[$field] = [ConversionInputRefusal::AmountNotDecimal, 'This value should be a decimal number written as a string, e.g. "100.50".'];
 
             return null;
         }
@@ -160,19 +160,19 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
             $amount = Money::of($value, $currency);
         } catch (InvalidAmount $exception) {
             // Le format est vérifié ci-dessus : seule reste la précision, propre à la devise
-            $errors[$field] = $exception->getMessage();
+            $errors[$field] = [ConversionInputRefusal::AmountTooPrecise, $exception->getMessage()];
 
             return null;
         }
 
         if (!$amount->isPositive()) {
-            $errors[$field] = 'This value should be strictly positive.';
+            $errors[$field] = [ConversionInputRefusal::AmountNotPositive, 'This value should be strictly positive.'];
 
             return null;
         }
 
         if ($amount->isGreaterThan(Money::of(self::MAX_AMOUNT, $currency))) {
-            $errors[$field] = sprintf('This value should be less than or equal to %s.', self::MAX_AMOUNT);
+            $errors[$field] = [ConversionInputRefusal::AmountTooLarge, sprintf('This value should be less than or equal to %s.', self::MAX_AMOUNT)];
 
             return null;
         }
