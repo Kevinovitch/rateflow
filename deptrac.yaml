@@ -64,6 +64,11 @@ deptrac:
       collectors:
         - type: directory
           value: tests/.*
+    # Kernel de l'application, étendu par un kernel de test (App\Tests\ProductionRateLimitsKernel, RFL-19)
+    - name: Kernel
+      collectors:
+        - type: classNameRegex
+          value: '#^App\\Kernel$#'
     # brick/money et brick/math : visibles uniquement dans le Domain, derrière notre Money
     # (docs/adr/0002-brick-money-dans-le-domaine.md). Autorisés aussi pour les tests ;
     # interdits partout ailleurs, y compris dans Infrastructure et UI.
@@ -100,6 +105,9 @@ deptrac:
             - type: layer
               value: Logger
   ruleset:
+    # Le kernel ne fait qu'assembler le framework
+    Kernel:
+      - Vendor
     # Seule exception au Domain sans dépendance : Brick, voir docs/adr/0002-brick-money-dans-le-domaine.md
     Domain:
       - Brick
@@ -141,6 +149,7 @@ deptrac:
       - Infrastructure
       - UI
       - UIWeb
+      - Kernel
       - Brick
       - Security
       - Logger

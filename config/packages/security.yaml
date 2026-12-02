@@ -29,6 +29,13 @@ security:
                 success_handler: lexik_jwt_authentication.handler.authentication_success
                 failure_handler: lexik_jwt_authentication.handler.authentication_failure
             jwt: ~
+            # Échecs de connexion (RFL-19, docs/adr/0017-limitation-de-debit.md) : clé adresse + IP,
+            # et une limite 5 fois plus haute par IP seule. Au-delà, 429 Problem Details avec
+            # Retry-After (App\UI\Api\AuthenticationProblemDetailsListener).
+            login_throttling:
+                max_attempts: '%app.rate_limit.login.max_attempts%'
+                interval: '%app.rate_limit.login.interval%'
+                cache_pool: cache.rate_limiter
             refresh_jwt:
                 check_path: api_v1_token_refresh
                 # Défaut explicité (RFL-10) : l'écouteur de Gesdinet supprime, à la déconnexion, le

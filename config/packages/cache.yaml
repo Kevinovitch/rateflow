@@ -23,3 +23,10 @@ framework:
             cache.exchange_rates:
                 adapter: cache.adapter.redis
                 provider: app.exchange_rates.redis
+            # Compteurs de la limitation de débit (RFL-19, config/packages/rate_limiter.yaml,
+            # docs/adr/0017-limitation-de-debit.md) : sur Redis, jamais en mémoire ni sur disque, pour
+            # que toutes les tâches ECS partagent les compteurs. Même connexion à délais courts : un
+            # Redis muet retarde une requête d'1 s au plus au lieu de 30 s.
+            cache.rate_limiter:
+                adapter: cache.adapter.redis
+                provider: app.exchange_rates.redis

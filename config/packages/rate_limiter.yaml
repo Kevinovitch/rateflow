@@ -1,0 +1,28 @@
+# Limitation de débit de l'API (RFL-19, docs/adr/0017-limitation-de-debit.md). Compteurs dans le pool
+# cache.rate_limiter, sur Redis (config/packages/cache.yaml) : partagés par toutes les tâches ECS.
+parameters:
+    # POST /api/v1/conversions : requêtes par utilisateur authentifié et par fenêtre glissante
+    # (App\UI\Api\ConversionRateLimitListener)
+    app.rate_limit.conversions.limit: 60
+    app.rate_limit.conversions.interval: '1 minute'
+    # Connexion (login_throttling du firewall api, config/packages/security.yaml) : échecs par adresse
+    # et par IP, et 5 fois plus par IP seule (valeurs de Symfony)
+    app.rate_limit.login.max_attempts: 5
+    app.rate_limit.login.interval: '1 minute'
+
+framework:
+    rate_limiter:
+        # Service limiter.conversions
+        conversions:
+            policy: sliding_window
+            limit: '%app.rate_limit.conversions.limit%'
+            interval: '%app.rate_limit.conversions.interval%'
+            cache_pool: cache.rate_limiter
+
+# Limites hautes en test : les compteurs vivent une minute dans Redis, d'un test (et d'un lancement
+# de la suite) à l'autre. Les tests de la limitation rétablissent les valeurs ci-dessus
+# (App\Tests\ProductionRateLimitsKernel).
+when@test:
+    parameters:
+        app.rate_limit.conversions.limit: 100000
+        app.rate_limit.login.max_attempts: 100000
