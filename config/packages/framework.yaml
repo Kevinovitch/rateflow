@@ -5,6 +5,13 @@ framework:
     # Note that the session will be started ONLY if you read or write from it.
     session: true
 
+    # Proxies de confiance (RFL-24, docs/adr/0019-journaux-json-et-correlation.md) : derrière l'ALB,
+    # getClientIp(), isSecure() et getPort() viennent de X-Forwarded-For, -Proto et -Port, seulement si
+    # la requête arrive d'une adresse de TRUSTED_PROXIES (vide en local : aucun proxy cru). Pas de
+    # X-Forwarded-Host : l'ALB ne l'envoie pas, et le Host reçu reste celui de la requête.
+    trusted_proxies: '%env(TRUSTED_PROXIES)%'
+    trusted_headers: ['x-forwarded-for', 'x-forwarded-proto', 'x-forwarded-port']
+
     #esi: true
     #fragments: true
 

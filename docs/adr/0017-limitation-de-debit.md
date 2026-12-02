@@ -2,7 +2,7 @@
 
 ## Statut
 
-Accepté (RFL-19).
+Accepté (RFL-19). Partiellement remplacé par [0019](0019-journaux-json-et-correlation.md) (IP du client derrière l'équilibreur : proxies de confiance).
 
 ## Contexte
 

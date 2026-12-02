@@ -48,6 +48,9 @@ services:
             # DTO de réponse et constantes de l'API Frankfurter, utilisés par les adaptateurs
             - '../src/Infrastructure/ExchangeRate/Frankfurter/PairRateResponse.php'
             - '../src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterApi.php'
+            # Classe du service exception_listener de Symfony, posée par LogLevelPass (compilation)
+            - '../src/Infrastructure/Logging/HttpErrorListener.php'
+            - '../src/Infrastructure/Logging/LogLevelPass.php'
 
     # Les sondes de /health (App\UI\Http\HealthController) : l'Application ne porte
     # aucun attribut Symfony, l'étiquette est posée ici

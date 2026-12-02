@@ -11,4 +11,6 @@ return [
     'APP_SHARE_DIR' => 'var/share',
     'DEFAULT_URI' => 'http://localhost',
     'FRANKFURTER_BASE_URI' => 'https://api.frankfurter.dev/v2/',
+    // Aucun proxy de confiance par défaut ; la définition de tâche ECS fournit le bloc CIDR du VPC (ADR 0019)
+    'TRUSTED_PROXIES' => '',
 ];

@@ -22,8 +22,9 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0014](0014-bus-de-commandes-et-d-evenements.md) | Bus de commandes et d'événements, commande qui renvoie son résultat | Accepté |
 | [0015](0015-historique-des-conversions-sur-evenement.md) | Historique des conversions enregistré sur événement | Accepté, remplace partiellement [0003](0003-ports-et-doublures-en-memoire.md) (port de l'historique) ; partiellement remplacé par [0016](0016-lecture-de-l-historique-des-conversions.md) (lecture de l'historique) |
 | [0016](0016-lecture-de-l-historique-des-conversions.md) | Lecture de l'historique des conversions : DBAL, pagination, jours de Paris | Accepté, remplace partiellement [0015](0015-historique-des-conversions-sur-evenement.md) (lecture de l'historique) |
-| [0017](0017-limitation-de-debit.md) | Limitation de débit : compteurs Redis, conversions par utilisateur, échecs de connexion | Accepté |
+| [0017](0017-limitation-de-debit.md) | Limitation de débit : compteurs Redis, conversions par utilisateur, échecs de connexion | Partiellement remplacé par [0019](0019-journaux-json-et-correlation.md) (IP du client derrière l'équilibreur) |
 | [0018](0018-cles-jwt-dans-secrets-manager.md) | Clés JWT de production dans Secrets Manager, hors de l'état Terraform | Accepté |
+| [0019](0019-journaux-json-et-correlation.md) | Journaux JSON vers CloudWatch, identifiant de corrélation et proxies de confiance | Accepté, remplace partiellement [0017](0017-limitation-de-debit.md) (IP du client derrière l'équilibreur) |
 
 ## Mode d'emploi
 

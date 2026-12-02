@@ -105,8 +105,10 @@ deptrac:
             - type: layer
               value: Logger
   ruleset:
-    # Le kernel ne fait qu'assembler le framework
+    # Le kernel ne fait qu'assembler le framework, et enregistre une passe de compilation de
+    # l'Infrastructure (App\Infrastructure\Logging\LogLevelPass, RFL-24)
     Kernel:
+      - Infrastructure
       - Vendor
     # Seule exception au Domain sans dépendance : Brick, voir docs/adr/0002-brick-money-dans-le-domaine.md
     Domain:
