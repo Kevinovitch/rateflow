@@ -204,7 +204,7 @@ final class WebAuthenticationTest extends WebTestCase
         $this->logIn(self::EMAIL, self::PASSWORD);
         $this->client->request('GET', '/');
 
-        self::assertSame(['Accueil', 'Conversion'], $this->menuLinks('authenticated'));
+        self::assertSame(['Accueil', 'Conversion', 'Historique'], $this->menuLinks('authenticated'));
         self::assertSelectorExists('nav ul[data-menu="authenticated"] form[method="post"][action="/deconnexion"] input[name="_csrf_token"]');
         self::assertSelectorTextSame('nav ul[data-menu="authenticated"] form button[type="submit"]', 'Se déconnecter');
     }

@@ -19,13 +19,12 @@
                 {% set authenticated = is_granted('IS_AUTHENTICATED') %}
                 <ul data-menu="{{ authenticated ? 'authenticated' : 'anonymous' }}">
                     {% set links = authenticated
-                        ? {web_home: 'Accueil', web_conversion: 'Conversion'}
+                        ? {web_home: 'Accueil', web_conversion: 'Conversion', web_history: 'Historique'}
                         : {web_home: 'Accueil', web_login: 'Connexion', web_register: 'Inscription'} %}
                     {% for route, label in links %}
                         <li><a href="{{ path(route) }}"{% if app.current_route == route %} aria-current="page"{% endif %}>{{ label }}</a></li>
                     {% endfor %}
                     {% if authenticated %}
-                        {# Historique : avec sa page (RFL-28) #}
                         <li><small>Connecté : {{ app.user.userIdentifier }}</small></li>
                         <li>
                             {# Déconnexion en POST avec jeton CSRF (firewall main, RFL-26) #}
