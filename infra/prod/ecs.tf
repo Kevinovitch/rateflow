@@ -60,6 +60,13 @@ data "aws_iam_policy_document" "execution" {
     actions   = ["secretsmanager:GetSecretValue"]
     resources = [for secret in aws_secretsmanager_secret.main : secret.arn]
   }
+
+  # Clés JWT (ADR 0018) : ces trois ARN seulement. Clé KMS gérée par AWS : pas de kms:Decrypt.
+  statement {
+    sid       = "JwtSecrets"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [for secret in aws_secretsmanager_secret.jwt : secret.arn]
+  }
 }
 
 resource "aws_iam_role_policy" "execution" {
@@ -112,9 +119,11 @@ resource "aws_ecs_task_definition" "main" {
       environment = [
         { name = "APP_ENV", value = "prod" },
       ]
-      # Lus dans Secrets Manager par le rôle d'exécution au démarrage de la tâche
+      # Lus dans Secrets Manager par le rôle d'exécution au démarrage de la tâche. Les clés JWT
+      # arrivent par leur contenu (PEM) dans JWT_SECRET_KEY et JWT_PUBLIC_KEY : Lexik l'accepte
+      # tel quel, aucun fichier n'est écrit dans le conteneur (ADR 0018)
       secrets = [
-        for name, secret in aws_secretsmanager_secret.main : {
+        for name, secret in merge(aws_secretsmanager_secret.main, aws_secretsmanager_secret.jwt) : {
           name      = name
           valueFrom = secret.arn
         }
@@ -138,7 +147,8 @@ resource "aws_ecs_task_definition" "main" {
     },
   ])
 
-  # Les secrets doivent avoir une valeur avant le premier démarrage d'une tâche
+  # Les secrets doivent avoir une valeur avant le premier démarrage d'une tâche. Celles des clés
+  # JWT, hors Terraform, sont déposées par infra/scripts/jwt-keys.sh avant le démarrage du service
   depends_on = [aws_secretsmanager_secret_version.main]
 }
 

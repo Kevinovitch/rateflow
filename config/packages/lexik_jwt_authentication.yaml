@@ -1,5 +1,8 @@
 # Access token JWT (RFL-9, docs/adr/0009-jwt-sans-etat-refresh-token.md) : RS256, 15 minutes.
 # Clés et passphrase : variables d'environnement (voir .env et "make jwt-keys").
+# En local et en CI, JWT_SECRET_KEY et JWT_PUBLIC_KEY sont des chemins (config/jwt/) ; en production,
+# elles contiennent les clés PEM elles-mêmes (Secrets Manager, docs/adr/0018-cles-jwt-dans-secrets-manager.md) :
+# Lexik lit le fichier si la valeur en est un, l'utilise telle quelle sinon. Aucune config propre à prod.
 lexik_jwt_authentication:
     secret_key: '%env(resolve:JWT_SECRET_KEY)%'
     public_key: '%env(resolve:JWT_PUBLIC_KEY)%'

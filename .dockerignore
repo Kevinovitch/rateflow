@@ -43,5 +43,11 @@ bin/coverage-check.php
 docker/php
 docker/nginx
 
-# Clés JWT locales (RFL-9) : jamais dans une image
+# Clés JWT locales (RFL-9) : jamais dans une image. En production, elles arrivent par variables
+# d'environnement (Secrets Manager, ADR 0018) ; le job CI « image » vérifie qu'aucune clé n'y entre
+# (docker/prod/check-no-keys.sh)
 config/jwt
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
