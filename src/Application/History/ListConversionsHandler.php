@@ -14,7 +14,7 @@ use App\Application\User\UserIdResolver;
  *
  * Validation, chaque refus ciblant son paramètre (InvalidHistoryQuery) :
  * - page : entier, au moins 1 (1 par défaut) ;
- * - itemsPerPage : entier de 1 à MAX_ITEMS_PER_PAGE (DEFAULT_ITEMS_PER_PAGE par défaut) ;
+ * - itemsPerPage : entier de 1 à ListConversions::MAX_ITEMS_PER_PAGE (ListConversions::DEFAULT_ITEMS_PER_PAGE par défaut) ;
  * - from et to : dates YYYY-MM-DD existantes, from au plus tard le jour de to.
  *
  * source et target sont comparés à l'identique aux devises enregistrées, sans validation : une
@@ -26,10 +26,6 @@ use App\Application\User\UserIdResolver;
  */
 final readonly class ListConversionsHandler implements QueryHandler
 {
-    public const int DEFAULT_PAGE = 1;
-    public const int DEFAULT_ITEMS_PER_PAGE = 30;
-    public const int MAX_ITEMS_PER_PAGE = 100;
-
     private const string INTEGER_PATTERN = '/^\d+$/D';
     private const string DATE_PATTERN = '/^\d{4}-\d{2}-\d{2}$/D';
     private const string DATE_FORMAT = 'Y-m-d';
@@ -59,13 +55,13 @@ final readonly class ListConversionsHandler implements QueryHandler
 
         $errors = [];
         // Page la plus haute dont le décalage ((page - 1) × itemsPerPage) reste un entier
-        $page = self::integer($query->page, self::DEFAULT_PAGE, intdiv(\PHP_INT_MAX, self::MAX_ITEMS_PER_PAGE), ListConversions::PAGE, 'This value should be a positive integer.', $errors);
+        $page = self::integer($query->page, ListConversions::DEFAULT_PAGE, intdiv(\PHP_INT_MAX, ListConversions::MAX_ITEMS_PER_PAGE), ListConversions::PAGE, 'This value should be a positive integer.', $errors);
         $itemsPerPage = self::integer(
             $query->itemsPerPage,
-            self::DEFAULT_ITEMS_PER_PAGE,
-            self::MAX_ITEMS_PER_PAGE,
+            ListConversions::DEFAULT_ITEMS_PER_PAGE,
+            ListConversions::MAX_ITEMS_PER_PAGE,
             ListConversions::ITEMS_PER_PAGE,
-            sprintf('This value should be an integer between 1 and %d.', self::MAX_ITEMS_PER_PAGE),
+            sprintf('This value should be an integer between 1 and %d.', ListConversions::MAX_ITEMS_PER_PAGE),
             $errors,
         );
         $from = $this->day($query->from, ListConversions::FROM, $errors);
