@@ -80,10 +80,12 @@ cs-check: ## Vérifie le style sans modifier les fichiers
 cs-fix: ## Corrige le style
 	$(COMPOSE) exec php vendor/bin/php-cs-fixer fix
 
-coverage: ## Vérifie la couverture du domaine par les tests unitaires (95 % minimum)
-	$(COMPOSE) run --rm --no-deps php rm -f var/coverage/clover.xml
-	$(COMPOSE) run --rm --no-deps php php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml
-	$(COMPOSE) run --rm --no-deps php php bin/coverage-check.php var/coverage/clover.xml src/Domain
+coverage: test-db jwt-keys ## Couverture par couche (unit, integration, functional), seuils config/coverage-thresholds.php, rapport var/coverage/html/
+	@# Cache de test vidé : les compiler passes ne sont couvertes que si le conteneur est recompilé (comme en CI)
+	$(COMPOSE) exec php rm -rf var/coverage var/cache/test
+	$(COMPOSE) exec php php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit,integration,functional \
+		--coverage-clover var/coverage/clover.xml --coverage-html var/coverage/html
+	$(COMPOSE) exec php php bin/coverage-check.php var/coverage/clover.xml
 
 qa: cs-check phpstan deptrac test ## Lance tous les contrôles qualité
 

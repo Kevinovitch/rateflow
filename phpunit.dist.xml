@@ -31,10 +31,13 @@
         </testsuite>
     </testsuites>
 
-    <!-- La couverture ne porte que sur le domaine -->
+    <!-- Couverture par couche (make coverage, bin/coverage-check.php) ; src/Kernel.php n'appartient à aucune -->
     <source>
         <include>
             <directory>src/Domain</directory>
+            <directory>src/Application</directory>
+            <directory>src/Infrastructure</directory>
+            <directory>src/UI</directory>
         </include>
         <deprecationTrigger>
             <function>trigger_deprecation</function>

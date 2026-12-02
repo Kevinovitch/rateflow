@@ -53,22 +53,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-        with:
-          coverage: pcov
 
-      # Une seule exécution : tests unitaires et couverture du domaine (même commande que "make coverage")
-      - name: Unit tests and domain coverage
-        run: |
-          php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit --coverage-clover var/coverage/clover.xml
-          php bin/coverage-check.php var/coverage/clover.xml src/Domain
-
-      - name: Upload coverage report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: coverage
-          path: var/coverage/
-          if-no-files-found: error
+      - name: Unit tests
+        run: vendor/bin/phpunit --testsuite unit
 
   integration:
     name: integration
@@ -170,6 +157,72 @@ jobs:
 
       - name: Behat
         run: vendor/bin/behat
+
+  # Couverture par couche sur les suites unit, integration et functional réunies (même commande que
+  # "make coverage") : échoue sous un seuil de config/coverage-thresholds.php et publie le rapport HTML.
+  coverage:
+    name: coverage
+    needs: unit
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql://rateflow:rateflow@127.0.0.1:5432/rateflow?serverVersion=16&charset=utf8
+      REDIS_URL: redis://127.0.0.1:6379
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: rateflow
+          POSTGRES_USER: rateflow
+          POSTGRES_PASSWORD: rateflow
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U rateflow -d rateflow"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          coverage: pcov
+
+      # Base de test dédiée (rateflow_test, RFL-42) et son schéma (table users, RFL-8)
+      - name: Create test database
+        run: bin/console doctrine:database:create --if-not-exists --env=test
+
+      - name: Database migrations
+        run: bin/console doctrine:migrations:migrate --no-interaction --env=test
+
+      # Paire de clés JWT jetable, propre à ce job (config/jwt/ n'est jamais commité, RFL-9)
+      - name: Generate JWT keys
+        run: bin/console lexik:jwt:generate-keypair --skip-if-exists
+
+      - name: Tests with coverage
+        run: >-
+          php -d pcov.enabled=1 vendor/bin/phpunit --testsuite unit,integration,functional
+          --coverage-clover var/coverage/clover.xml --coverage-html var/coverage/html
+
+      - name: Coverage thresholds
+        run: php bin/coverage-check.php var/coverage/clover.xml
+
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: var/coverage/
+          if-no-files-found: error
 
   # Image de production (docker/prod/Dockerfile, ADR 0005) : construction, taille et smoke test.
   # Indépendant des tests, il tourne en parallèle d'eux une fois la qualité validée.
@@ -334,13 +387,13 @@ jobs:
             echo '::endgroup::'
           done
 
-  # Déploiement continu (ADR 0007) : après les trois suites de tests et le contrôle de l'image de
+  # Déploiement continu (ADR 0007) : après les trois suites de tests, la couverture et le contrôle de l'image de
   # production (taille, smoke test), sur push vers main uniquement.
   # Identifiants AWS temporaires par OIDC (rôle rateflow-github-deploy, infra/bootstrap), aucune clé
   # stockée. Environnement détruit : avertissement et succès. Étapes détaillées : infra/scripts/deploy.sh.
   deploy:
     name: deploy
-    needs: [unit, integration, functional, image]
+    needs: [unit, integration, functional, coverage, image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
