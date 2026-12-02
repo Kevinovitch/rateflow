@@ -18,3 +18,8 @@ lexik_jwt_authentication:
             enabled: true
             prefix: Bearer
             name: Authorization
+    # Pas de documentation OpenAPI par Lexik : elle prendrait le nom de la route de check_path (api_v1_login)
+    # pour un chemin et ne décrirait que la réponse 200. La connexion est décrite avec les autres routes
+    # hors API Platform par App\UI\Api\OpenApiFactory (RFL-43).
+    api_platform:
+        enabled: false
