@@ -13,17 +13,22 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
- * Conversion d'un montant (RFL-14) : les scénarios du ticket, puis les refus.
+ * Conversion d'un montant (RFL-14) : les scénarios du ticket, puis les refus ; enregistrement dans
+ * l'historique (RFL-15).
  *
  * Frankfurter est simulé par HttpResponses : la liste des devises par sa réponse réelle
  * (tests/Fixtures/Frankfurter/currencies.json), le taux EUR → USD à 1.0850. Le pool
- * cache.exchange_rates et les tables users et refresh_tokens sont vidés avant et après chaque test.
+ * cache.exchange_rates et les tables users, refresh_tokens et conversions sont vidés avant et
+ * après chaque test.
  */
 final class ConversionsTest extends WebTestCase
 {
     private const string EMAIL = 'alice@example.com';
     private const string PASSWORD = 'correct-Horse-battery-42';
     private const string RATE_EUR_USD = '{"date":"2026-12-01","base":"EUR","quote":"USD","rate":1.0850}';
+
+    /** Contrainte posée le temps d'un test pour faire échouer l'écriture de l'historique (PostgreSQL la vérifie à l'insertion). */
+    private const string FAILING_CONSTRAINT = 'conversions_simulated_failure';
 
     private KernelBrowser $client;
 
@@ -39,6 +44,7 @@ final class ConversionsTest extends WebTestCase
     protected function tearDown(): void
     {
         $this->cache()->clear();
+        $this->connection()->executeStatement(sprintf('ALTER TABLE conversions DROP CONSTRAINT IF EXISTS %s', self::FAILING_CONSTRAINT));
         $this->clearTables();
 
         parent::tearDown();
@@ -66,6 +72,65 @@ final class ConversionsTest extends WebTestCase
         self::assertCount(2, $urls);
         self::assertStringContainsString('/currencies', $urls[0]);
         self::assertStringContainsString('/rate/EUR/USD', $urls[1]);
+    }
+
+    public function testSuccessfulConversionIsRecordedInTheHistory(): void
+    {
+        $token = $this->accessToken();
+        $this->frankfurterAnswers(new MockResponse(self::currencies()), new MockResponse(self::RATE_EUR_USD));
+
+        $this->convert($token, ['amount' => '100', 'source' => 'EUR', 'target' => 'USD']);
+
+        self::assertResponseStatusCodeSame(200);
+        $rows = $this->connection()->fetchAllAssociative(
+            'SELECT c.source_amount::text, c.source_currency, c.converted_amount::text, c.converted_currency, c.rate::text, c.rate_date::text
+               FROM conversions c JOIN users u ON u.id = c.user_id
+              WHERE u.email = ?',
+            [self::EMAIL],
+        );
+        self::assertSame([[
+            'source_amount' => '100.0000',
+            'source_currency' => 'EUR',
+            'converted_amount' => '108.5000',
+            'converted_currency' => 'USD',
+            'rate' => '1.085000000000',
+            'rate_date' => '2026-12-01',
+        ]], $rows);
+        self::assertSame(1, $this->conversionCount());
+    }
+
+    public function testRefusedConversionRecordsNothing(): void
+    {
+        $token = $this->accessToken();
+        $this->frankfurterAnswers(new MockResponse(self::currencies()), new MockResponse(self::fixture('not-found.json'), ['http_code' => 404]));
+
+        $this->convert($token, ['amount' => '-5', 'source' => 'EUR', 'target' => 'USD']);
+        self::assertResponseStatusCodeSame(422);
+        $this->convert($token, ['amount' => '100', 'source' => 'EUR', 'target' => 'USD']);
+        self::assertResponseStatusCodeSame(422);
+
+        self::assertSame(0, $this->conversionCount());
+    }
+
+    public function testFailingHistoryStillAnswersTheConversionAndLogsTheFailure(): void
+    {
+        $token = $this->accessToken();
+        $this->frankfurterAnswers(new MockResponse(self::currencies()), new MockResponse(self::RATE_EUR_USD));
+        // Toute ligne est refusée par PostgreSQL : l'échec traverse le vrai dépôt Doctrine
+        $this->connection()->executeStatement(sprintf('ALTER TABLE conversions ADD CONSTRAINT %s CHECK (false) NOT VALID', self::FAILING_CONSTRAINT));
+
+        $log = $this->capturingErrorLog(function () use ($token): void {
+            $this->convert($token, ['amount' => '100', 'source' => 'EUR', 'target' => 'USD']);
+        });
+
+        self::assertResponseStatusCodeSame(200);
+        self::assertSame(
+            ['amount' => '108.50', 'currency' => 'USD', 'rate' => '1.085', 'rateDate' => '2026-12-01', 'source' => 'EUR', 'target' => 'USD'],
+            $this->json(),
+        );
+        self::assertSame(0, $this->conversionCount());
+        self::assertStringContainsString('[error] Conversion not recorded in the history: Doctrine\\DBAL\\Exception\\DriverException.', $log);
+        self::assertStringNotContainsString('108.5', $log);
     }
 
     public function testSameCurrencyConvertsAtRateOneWithoutAskingForARate(): void
@@ -319,14 +384,51 @@ final class ConversionsTest extends WebTestCase
         return $content;
     }
 
+    private function conversionCount(): int
+    {
+        $count = $this->connection()->fetchOne('SELECT count(*) FROM conversions');
+        self::assertIsInt($count);
+
+        return $count;
+    }
+
+    /**
+     * Exécute $action en redirigeant error_log(), sortie du logger par défaut de Symfony, vers un
+     * fichier temporaire, et renvoie ce qui y a été écrit.
+     */
+    private function capturingErrorLog(callable $action): string
+    {
+        $file = tempnam(sys_get_temp_dir(), 'rateflow-log-');
+        self::assertIsString($file);
+        $previous = ini_set('error_log', $file);
+
+        try {
+            $action();
+        } finally {
+            ini_set('error_log', false === $previous ? '' : $previous);
+        }
+
+        $log = file_get_contents($file);
+        unlink($file);
+        self::assertIsString($log);
+
+        return $log;
+    }
+
+    private function connection(): Connection
+    {
+        return self::getContainer()->get(Connection::class);
+    }
+
     private function clearTables(): void
     {
         // Garde-fou : les DELETE sans WHERE ne doivent jamais viser une autre base que celle des tests
-        $connection = self::getContainer()->get(Connection::class);
+        $connection = $this->connection();
         $database = (string) $connection->getDatabase();
         if (1 !== preg_match('/_test\d*$/', $database)) {
             self::fail(sprintf('Refus de vider les tables : la base "%s" n\'est pas une base de test.', $database));
         }
+        $connection->executeStatement('DELETE FROM conversions');
         $connection->executeStatement('DELETE FROM refresh_tokens');
         $connection->executeStatement('DELETE FROM users');
     }

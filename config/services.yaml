@@ -56,9 +56,13 @@ services:
         # Handlers des commandes, sur le bus synchrone command.bus (docs/adr/0014-bus-de-commandes-et-d-evenements.md)
         App\Application\Bus\CommandHandler:
             tags: [{ name: messenger.message_handler, bus: command.bus }]
+        # Écouteurs des événements, sur le bus synchrone event.bus (docs/adr/0015-historique-des-conversions-sur-evenement.md)
+        App\Application\Bus\EventHandler:
+            tags: [{ name: messenger.message_handler, bus: event.bus }]
 
     # Ports du Domain (exclu ci-dessus, donc sans alias automatique) : adaptateur de chacun
     App\Domain\User\UserRepository: '@App\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
+    App\Domain\Conversion\ConversionHistory: '@App\Infrastructure\Persistence\Doctrine\DoctrineConversionHistory'
     App\Domain\User\PasswordHasher: '@App\Infrastructure\Security\SymfonyPasswordHasher'
     App\Domain\Money\ExchangeRateProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider'
     App\Domain\Money\CurrencyCatalog: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog'

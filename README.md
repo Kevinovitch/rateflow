@@ -191,9 +191,9 @@ curl -s -X POST http://localhost:8080/api/v1/conversions -H "Authorization: Bear
 - Réponse : montant converti (`amount`, dans la devise `currency`, la devise cible), arrondi au demi pair à la précision de la devise cible ; `rate` est le taux exact appliqué, jamais arrondi, et `rateDate` sa date. Montants et taux sont des chaînes.
 - `source` égale à `target` : taux `"1"`, daté du jour, sans appel à Frankfurter.
 - Taux indisponible (Frankfurter indisponible et aucun dernier taux connu) : `503` Problem Details ; paire que la BCE ne cote pas : `422`.
-- Rien n'est enregistré (l'historique viendra avec RFL-15) : `200`, sans en-tête `Location`.
+- Chaque conversion réussie est enregistrée dans l'historique de l'utilisateur, table `conversions` (RFL-15 ; sa lecture viendra avec RFL-16). La réponse reste `200`, sans en-tête `Location`, même si cet enregistrement échoue : l'échec est seulement journalisé (niveau `error`).
 
-La conversion passe par le bus de commandes synchrone (`command.bus`), qui rend son résultat ; chaque conversion réussie publie l'événement `ConversionPerformed` sur `event.bus`, sans écouteur pour l'instant ([ADR 0014](docs/adr/0014-bus-de-commandes-et-d-evenements.md)).
+La conversion passe par le bus de commandes synchrone (`command.bus`), qui rend son résultat ; chaque conversion réussie publie l'événement `ConversionPerformed` sur `event.bus` ([ADR 0014](docs/adr/0014-bus-de-commandes-et-d-evenements.md)). Son écouteur `RecordConversionOnConversionPerformed` l'enregistre dans l'historique, montants et taux en `NUMERIC` ([ADR 0015](docs/adr/0015-historique-des-conversions-sur-evenement.md)).
 
 ## Décisions d'architecture
 

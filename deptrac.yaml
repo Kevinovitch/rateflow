@@ -12,12 +12,35 @@ deptrac:
   layers:
     - name: Domain
       collectors:
-        - type: directory
-          value: src/Domain/.*
+        - type: bool
+          must:
+            - type: directory
+              value: src/Domain/.*
+          must_not:
+            - type: layer
+              value: ConversionHistoryPort
+    # Port de l'historique des conversions (RFL-15), sorti du Domain pour qu'une règle le vise seul :
+    # la conversion (couche ConvertCurrency) ne doit pas le connaître, elle publie ConversionPerformed
+    # et ignore qui l'écoute (docs/adr/0015-historique-des-conversions-sur-evenement.md).
+    - name: ConversionHistoryPort
+      collectors:
+        - type: classNameRegex
+          value: '#^App\\Domain\\Conversion\\ConversionHistory$#'
     - name: Application
       collectors:
+        - type: bool
+          must:
+            - type: directory
+              value: src/Application/.*
+          must_not:
+            - type: layer
+              value: ConvertCurrency
+    # Espace de noms de ConvertCurrencyHandler (RFL-14), sorti de l'Application : il dépend de tout ce
+    # que l'Application peut utiliser, sauf du port de l'historique (ADR 0015).
+    - name: ConvertCurrency
+      collectors:
         - type: directory
-          value: src/Application/.*
+          value: src/Application/Conversion/.*
     - name: Infrastructure
       collectors:
         - type: directory
@@ -45,6 +68,13 @@ deptrac:
       collectors:
         - type: classNameRegex
           value: '#^(Symfony\\Component\\Security\\|Symfony\\Bundle\\SecurityBundle\\|Lexik\\Bundle\\JWTAuthenticationBundle\\|Gesdinet\\JWTRefreshTokenBundle\\)#'
+    # Interfaces PSR-3 (psr/log) : seul paquet vendor permis à l'Application, pour journaliser l'échec
+    # de l'historique sans le faire remonter (docs/adr/0015-historique-des-conversions-sur-evenement.md).
+    # Une interface standard, sans implémentation ni framework : le logger reste injecté par le conteneur.
+    - name: Logger
+      collectors:
+        - type: classNameRegex
+          value: '#^Psr\\Log\\#'
     # Toute autre classe avec espace de noms hors de App\ (Symfony et autres paquets).
     # Sans cette couche, Deptrac ne signale pas les dépendances vers les vendors.
     - name: Vendor
@@ -56,27 +86,47 @@ deptrac:
           must_not:
             - type: layer
               value: Security
+            - type: layer
+              value: Logger
   ruleset:
     # Seule exception au Domain sans dépendance : Brick, voir docs/adr/0002-brick-money-dans-le-domaine.md
     Domain:
       - Brick
+    ConversionHistoryPort:
+      - Domain
     Application:
+      - Domain
+      - ConversionHistoryPort
+      - ConvertCurrency
+      - Logger
+    # Pas de ConversionHistoryPort : la conversion ignore l'historique (ADR 0015)
+    ConvertCurrency:
+      - Application
       - Domain
     Infrastructure:
       - Application
+      - ConvertCurrency
       - Domain
+      - ConversionHistoryPort
       - Security
+      - Logger
       - Vendor
     UI:
       - Application
+      - ConvertCurrency
       - Domain
+      - ConversionHistoryPort
       - Security
+      - Logger
       - Vendor
     Tests:
       - Domain
+      - ConversionHistoryPort
       - Application
+      - ConvertCurrency
       - Infrastructure
       - UI
       - Brick
       - Security
+      - Logger
       - Vendor

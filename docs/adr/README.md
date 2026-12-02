@@ -8,7 +8,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 |---|---|---|
 | [0001](0001-architecture-hexagonale-ddd-leger.md) | Architecture hexagonale et DDD léger | Partiellement remplacé par [0003](0003-ports-et-doublures-en-memoire.md) (emplacement des ports) |
 | [0002](0002-brick-money-dans-le-domaine.md) | brick/money dans le domaine | Accepté |
-| [0003](0003-ports-et-doublures-en-memoire.md) | Ports du domaine et doublures en mémoire | Accepté, remplace partiellement [0001](0001-architecture-hexagonale-ddd-leger.md) |
+| [0003](0003-ports-et-doublures-en-memoire.md) | Ports du domaine et doublures en mémoire | Accepté, remplace partiellement [0001](0001-architecture-hexagonale-ddd-leger.md) ; partiellement remplacé par [0015](0015-historique-des-conversions-sur-evenement.md) (port de l'historique) |
 | [0004](0004-healthcheck-sonde-de-disponibilite.md) | Healthcheck : une sonde de disponibilité | Accepté |
 | [0005](0005-image-de-production.md) | Image Docker de production | Accepté |
 | [0006](0006-infrastructure-terraform.md) | Infrastructure AWS décrite avec Terraform | Partiellement remplacé par [0007](0007-deploiement-continu.md) (déploiement manuel) |
@@ -20,6 +20,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0012](0012-messenger-bus-de-queries.md) | Symfony Messenger et bus de queries synchrone | Accepté |
 | [0013](0013-frankfurter-api-v2-taux-bce.md) | API v2 de Frankfurter, restreinte aux taux de la BCE | Accepté |
 | [0014](0014-bus-de-commandes-et-d-evenements.md) | Bus de commandes et d'événements, commande qui renvoie son résultat | Accepté |
+| [0015](0015-historique-des-conversions-sur-evenement.md) | Historique des conversions enregistré sur événement | Accepté, remplace partiellement [0003](0003-ports-et-doublures-en-memoire.md) (port de l'historique) |
 
 ## Mode d'emploi
 

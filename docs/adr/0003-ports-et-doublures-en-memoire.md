@@ -2,7 +2,7 @@
 
 ## Statut
 
-Accepté (RFL-5, appliqué à RFL-7). Remplace partiellement [0001](0001-architecture-hexagonale-ddd-leger.md) (emplacement des ports).
+Accepté (RFL-5, appliqué à RFL-7). Remplace partiellement [0001](0001-architecture-hexagonale-ddd-leger.md) (emplacement des ports). Partiellement remplacé par [0015](0015-historique-des-conversions-sur-evenement.md) (port de l'historique : `ConversionHistory` remplace `ConversionRepository`).
 
 ## Contexte
 
