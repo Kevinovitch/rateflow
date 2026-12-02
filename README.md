@@ -12,6 +12,7 @@ Testé à trois niveaux, déployé sur AWS (ECS Fargate, RDS, ElastiCache) par T
 
 - **Conversion** d'un montant entre deux devises cotées par la BCE, au taux exact publié (jamais arrondi), montants calculés sans `float` (brick/money).
 - **Historique** de mes conversions, paginé et filtrable (devises, période en heure de Paris).
+- **Évolution d'une paire** sur une semaine, un mois, trois mois ou un an : un taux BCE par jour ouvré (API seulement).
 - **Comptes** : inscription, connexion, déconnexion ; JWT et refresh token pour l'API, session pour le front, mêmes comptes des deux côtés.
 - **Taux mis en cache** dans Redis jusqu'à la prochaine publication de la BCE, avec repli sur le dernier taux connu si Frankfurter est indisponible.
 - **Limitation de débit** (conversions de l'API, échecs de connexion), erreurs au format **Problem Details**, journaux JSON avec **identifiant de corrélation**.
@@ -50,7 +51,7 @@ Vérification express : `curl -s http://localhost:8080/health`, puis créer un c
 
 ## API
 
-Documentation interactive : **http://localhost:8080/api/v1/docs** (Swagger UI), spécification OpenAPI sur http://localhost:8080/api/v1/docs.jsonopenapi. Elle décrit aussi les routes servies hors d'API Platform (inscription, connexion, rafraîchissement du token, déconnexion, `POST /api/v1/conversions`, `GET /api/v1/me`) ; toutes les réponses d'erreur y référencent le schéma `ProblemDetails`.
+Documentation interactive : **http://localhost:8080/api/v1/docs** (Swagger UI), spécification OpenAPI sur http://localhost:8080/api/v1/docs.jsonopenapi. Elle décrit aussi les routes servies hors d'API Platform (inscription, connexion, rafraîchissement du token, déconnexion, `POST /api/v1/conversions`, `GET /api/v1/me`, `GET /api/v1/rates/{from}/{to}/history`) ; toutes les réponses d'erreur y référencent le schéma `ProblemDetails`.
 
 ### Exemples
 
@@ -87,6 +88,7 @@ Le mot de passe doit être assez robuste (contrainte `PasswordStrength` de Symfo
 | `GET` | `/api/v1/currencies` | Devises proposées à la conversion, triées par code : `200` avec une collection JSON-LD dont chaque membre a un `code` et un `name`, sans pagination. Paramètre facultatif `search` (voir [Liste des devises](#liste-des-devises)) | RFL-13 |
 | `POST` | `/api/v1/conversions` | Conversion d'un montant (`{"amount": "100", "source": "EUR", "target": "USD"}`) : `200` avec `amount`, `currency`, `rate`, `rateDate`, `source` et `target` (voir [Conversion](#conversion)) | RFL-14 |
 | `GET` | `/api/v1/conversions` | Historique des conversions de l'utilisateur connecté, de la plus récente à la plus ancienne : `200` avec une collection JSON-LD paginée. Paramètres facultatifs `page`, `itemsPerPage`, `source`, `target`, `from`, `to` (voir [Historique des conversions](#historique-des-conversions)) | RFL-16 |
+| `GET` | `/api/v1/rates/{from}/{to}/history` | Évolution d'une paire : `200` avec `from`, `to`, `period` et `rates` (un `{date, rate}` par jour ouvré). Paramètre obligatoire `period` : `1W`, `1M`, `3M` ou `1Y` (voir [Évolution d'une paire](#évolution-dune-paire)) | RFL-31 |
 
 Versioning : toutes les routes sont préfixées par `/api/v1` ; les évolutions incompatibles seront publiées sous `/api/v2`.
 
@@ -211,6 +213,23 @@ curl -s 'http://localhost:8080/api/v1/conversions?page=2&itemsPerPage=10' \
 - L'utilisateur est toujours celui du token : aucun paramètre ne permet de lire l'historique d'un autre.
 
 La requête passe par le bus de queries (`query.bus`) ; la lecture est faite en SQL par Doctrine DBAL, séparée de l'écriture, sur l'index `(user_id, performed_at DESC)` ([ADR 0016](docs/adr/0016-lecture-de-l-historique-des-conversions.md)).
+
+### Évolution d'une paire
+
+`GET /api/v1/rates/{from}/{to}/history?period=…` (access token requis) renvoie les taux de référence de la BCE de la paire sur une période qui se termine aujourd'hui (jour de Francfort), du plus ancien au plus récent :
+
+```bash
+curl -s 'http://localhost:8080/api/v1/rates/EUR/USD/history?period=1W' -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{"from": "EUR", "to": "USD", "period": "1W", "rates": [{"date": "2026-11-25", "rate": "1.0935"}, {"date": "2026-11-26", "rate": "1.0975"}, {"date": "2026-11-27", "rate": "1.0957"}, {"date": "2026-11-30", "rate": "1.0894"}, {"date": "2026-12-01", "rate": "1.0907"}, {"date": "2026-12-02", "rate": "1.0856"}]}
+```
+
+- `period` : `1W` (7 jours), `1M`, `3M` ou `1Y`, toute autre valeur (ou son absence) est refusée. La période commence le même jour une semaine ou des mois plus tôt, bornes incluses.
+- **Un taux par jour de publication de la BCE** : les week-ends et jours fériés sont absents, jamais comblés. Taux en **chaînes**, tels que publiés.
+- `from`, `to` ou `period` invalides, deux fois la même devise : `422` Problem Details avec une violation par paramètre ; paire que la BCE ne cote pas : `422` ; Frankfurter indisponible et série absente du cache : `503`.
+- Source : `GET /v2/rates?…&providers=ecb` de Frankfurter. Chaque série est gardée **une heure** dans Redis, sans repli au-delà ([ADR 0023](docs/adr/0023-evolution-d-une-paire.md)). Pas de graphique dans le front : l'API seulement.
 
 ### Limitation de débit
 
@@ -589,6 +608,7 @@ Les choix structurants sont consignés sous forme d'ADR dans [docs/adr/](docs/ad
 | [0019](docs/adr/0019-journaux-json-et-correlation.md) | Journaux JSON vers CloudWatch, identifiant de corrélation et proxies de confiance |
 | [0020](docs/adr/0020-deux-firewalls-session-et-jwt.md) | Deux firewalls, session pour le front et JWT pour l'API, cas d'usage partagés |
 | [0021](docs/adr/0021-echecs-de-conversion-lus-par-le-front.md) | Échecs de conversion lus par le front sans les exceptions du Domain |
+| [0023](docs/adr/0023-evolution-d-une-paire.md) | Évolution d'une paire : série BCE de Frankfurter, cache d'une heure sans repli |
 
 ## Limites connues
 

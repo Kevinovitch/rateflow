@@ -8,10 +8,13 @@ use ApiPlatform\OpenApi\Factory\OpenApiFactoryInterface;
 use ApiPlatform\OpenApi\Model\Components;
 use ApiPlatform\OpenApi\Model\MediaType;
 use ApiPlatform\OpenApi\Model\Operation;
+use ApiPlatform\OpenApi\Model\Parameter;
 use ApiPlatform\OpenApi\Model\PathItem;
 use ApiPlatform\OpenApi\Model\RequestBody;
 use ApiPlatform\OpenApi\Model\Response;
 use ApiPlatform\OpenApi\OpenApi;
+use App\Domain\Money\Period;
+use App\UI\Http\PairHistoryController;
 use App\UI\Http\RegisterController;
 use Symfony\Component\DependencyInjection\Attribute\AsDecorator;
 use Symfony\Component\DependencyInjection\Attribute\AutowireDecorated;
@@ -20,7 +23,8 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 /**
  * Documentation OpenAPI des routes de /api/v1 qui ne sont pas des opérations API Platform (RFL-43) :
  * inscription, connexion, rafraîchissement du token, déconnexion (firewall api), POST
- * /api/v1/conversions et GET /api/v1/me (contrôleurs de App\UI\Http).
+ * /api/v1/conversions, GET /api/v1/me et GET /api/v1/rates/{from}/{to}/history (RFL-31)
+ * (contrôleurs de App\UI\Http).
  *
  * Ne fait que décrire : aucun contrôleur ni écouteur n'en dépend. Les statuts et corps sont ceux
  * des contrôleurs, de App\UI\Api\AuthenticationProblemDetailsListener, LogoutListener,
@@ -64,6 +68,7 @@ final readonly class OpenApiFactory implements OpenApiFactoryInterface
         $paths->addPath('/api/v1/token/refresh', (new PathItem())->withPost($this->refresh()));
         $paths->addPath('/api/v1/logout', (new PathItem())->withPost($this->logout()));
         $paths->addPath('/api/v1/me', (new PathItem())->withGet($this->me()));
+        $paths->addPath('/api/v1/rates/{from}/{to}/history', (new PathItem())->withGet($this->pairHistory()));
         // Même chemin que GET /api/v1/conversions (API Platform) : on complète son PathItem
         $conversions = $paths->getPath('/api/v1/conversions') ?? new PathItem();
         $paths->addPath('/api/v1/conversions', $conversions->withPost($this->convert()));
@@ -211,6 +216,66 @@ final readonly class OpenApiFactory implements OpenApiFactoryInterface
                 401 => $this->unauthorized(),
             ],
             summary: 'Returns the authenticated user.',
+            security: [['JWT' => []]],
+        );
+    }
+
+    private function pairHistory(): Operation
+    {
+        $periods = Period::values();
+
+        return new Operation(
+            operationId: 'api_v1_rate_history',
+            tags: ['Rates'],
+            responses: [
+                200 => $this->json('ECB reference rates of the pair, oldest first: one per ECB publication day of the period. Days without publication (weekends, holidays) are absent. Rates are decimal strings.', [
+                    'type' => 'object',
+                    'required' => ['from', 'to', 'period', 'rates'],
+                    'properties' => [
+                        'from' => ['type' => 'string', 'description' => 'Base currency (ISO 4217).'],
+                        'to' => ['type' => 'string', 'description' => 'Quote currency (ISO 4217).'],
+                        'period' => ['type' => 'string', 'enum' => $periods],
+                        'rates' => [
+                            'type' => 'array',
+                            'items' => [
+                                'type' => 'object',
+                                'required' => ['date', 'rate'],
+                                'properties' => [
+                                    'date' => ['type' => 'string', 'format' => 'date', 'description' => 'Publication date of the rate.'],
+                                    'rate' => ['type' => 'string', 'description' => 'ECB reference rate from the base to the quote currency, exactly as published.'],
+                                ],
+                            ],
+                        ],
+                    ],
+                ], [
+                    'from' => 'EUR',
+                    'to' => 'USD',
+                    'period' => '1W',
+                    'rates' => [
+                        ['date' => '2026-11-25', 'rate' => '1.0935'],
+                        ['date' => '2026-11-26', 'rate' => '1.0975'],
+                        ['date' => '2026-11-27', 'rate' => '1.0957'],
+                        ['date' => '2026-11-30', 'rate' => '1.0894'],
+                        ['date' => '2026-12-01', 'rate' => '1.0907'],
+                        ['date' => '2026-12-02', 'rate' => '1.0856'],
+                    ],
+                ]),
+                401 => $this->unauthorized(),
+                422 => $this->problem(
+                    'Invalid parameter: one violation per refused parameter (from, to: current ISO 4217 codes, different from each other; period: one of ' . implode(', ', $periods) . '). Also returned without violations when the ECB does not quote the pair.',
+                    422,
+                    'period: "5Y" is not a supported period (expected one of ' . implode(', ', $periods) . ').',
+                    [['propertyPath' => 'period', 'message' => '"5Y" is not a supported period (expected one of ' . implode(', ', $periods) . ').', 'code' => PairHistoryController::INVALID_PARAMETER_ERROR]],
+                ),
+                503 => $this->problem('No rate series available: the rate source is unreachable and no series is cached.', 503, 'An unexpected error occurred.'),
+            ],
+            summary: 'Returns the evolution of a currency pair.',
+            description: 'ECB reference rates of the pair over a period ending today (Frankfurt time). A series is cached for one hour.',
+            parameters: [
+                new Parameter('from', 'path', 'Base currency, ISO 4217 code in uppercase.', true, schema: ['type' => 'string'], example: 'EUR'),
+                new Parameter('to', 'path', 'Quote currency, ISO 4217 code in uppercase.', true, schema: ['type' => 'string'], example: 'USD'),
+                new Parameter('period', 'query', 'Length of the period, ending today: one week, one month, three months or one year.', true, schema: ['type' => 'string', 'enum' => $periods], example: '1M'),
+            ],
             security: [['JWT' => []]],
         );
     }
