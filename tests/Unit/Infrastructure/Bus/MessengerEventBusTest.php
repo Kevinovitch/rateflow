@@ -6,11 +6,18 @@ namespace App\Tests\Unit\Infrastructure\Bus;
 
 use App\Application\Bus\Event;
 use App\Application\Conversion\ConversionPerformed;
+use App\Application\History\RecordConversionOnConversionPerformed;
+use App\Domain\Conversion\Conversion;
+use App\Domain\Conversion\ConversionHistory;
+use App\Domain\Conversion\ConversionId;
 use App\Domain\Money\Currency;
 use App\Domain\Money\Money;
 use App\Domain\User\UserId;
 use App\Infrastructure\Bus\MessengerEventBus;
+use App\Tests\Double\InMemoryConversionHistory;
+use App\Tests\Double\SpyLogger;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LogLevel;
 use Symfony\Component\Messenger\Handler\HandlerDescriptor;
 use Symfony\Component\Messenger\Handler\HandlersLocator;
 use Symfony\Component\Messenger\MessageBus;
@@ -59,6 +66,38 @@ final class MessengerEventBusTest extends TestCase
         $this->expectExceptionObject($failure);
 
         $bus->publish(self::event());
+    }
+
+    public function testHistoryFailureIsNotRethrownSoOtherListenersStillRun(): void
+    {
+        // RFL-15 : l'écouteur de l'historique capture son propre échec, Messenger ne lève donc pas
+        // HandlerFailedException et rien ne remonte au bus (ni, au-delà, au command.bus)
+        $logger = new SpyLogger();
+        $failingHistory = new class implements ConversionHistory {
+            public function nextIdentity(): ConversionId
+            {
+                return (new InMemoryConversionHistory())->nextIdentity();
+            }
+
+            public function record(Conversion $conversion): void
+            {
+                throw new \RuntimeException('database is down');
+            }
+        };
+        $received = [];
+        $bus = self::busWith([
+            new HandlerDescriptor(new RecordConversionOnConversionPerformed($failingHistory, $logger), ['alias' => 'history']),
+            new HandlerDescriptor(static function (ConversionPerformed $event) use (&$received): void {
+                $received[] = $event;
+            }, ['alias' => 'other']),
+        ]);
+        $event = self::event();
+
+        $bus->publish($event);
+
+        self::assertSame([$event], $received);
+        self::assertCount(1, $logger->records);
+        self::assertSame(LogLevel::ERROR, $logger->records[0]['level']);
     }
 
     /**

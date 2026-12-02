@@ -7,7 +7,11 @@ namespace App\Domain\Conversion;
 use App\Domain\Identity\Exception\InvalidIdentifier;
 use App\Domain\Identity\Uuid;
 
-final readonly class ConversionId
+/**
+ * Stringable : Doctrine ORM indexe ses entités par la représentation textuelle de leur
+ * identifiant (docs/adr/0008-doctrine-orm-mapping-xml.md).
+ */
+final readonly class ConversionId implements \Stringable
 {
     private function __construct(
         private string $value,
@@ -25,6 +29,14 @@ final readonly class ConversionId
      * UUID en minuscules.
      */
     public function toString(): string
+    {
+        return $this->value;
+    }
+
+    /**
+     * Identique à toString().
+     */
+    public function __toString(): string
     {
         return $this->value;
     }

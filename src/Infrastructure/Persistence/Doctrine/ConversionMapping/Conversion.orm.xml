@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Mapping de App\Domain\Conversion\Conversion, hors du Domain (docs/adr/0008-doctrine-orm-mapping-xml.md),
+    pour l'historique des conversions (docs/adr/0015-historique-des-conversions-sur-evenement.md).
+
+    Montants et taux en NUMERIC (type decimal, relu en chaîne), jamais en float ni double precision :
+    - montants : 4 décimales, le maximum des devises ISO 4217 en circulation ; 15 chiffres avant la
+      virgule, au-delà du plus grand montant converti possible (< 10^14, ADR 0014) ;
+    - taux : 12 décimales, la précision maximale d'un taux (ADR 0010).
+    L'index (user_id, performed_at) sert la lecture paginée de l'historique (RFL-16) ; la migration
+    le crée en ordre décroissant, que DBAL ne décrit pas.
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Domain\Conversion\Conversion" table="conversions">
+        <indexes>
+            <index name="conversions_user_id_performed_at_idx" columns="user_id,performed_at"/>
+        </indexes>
+
+        <id name="id" type="conversion_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <field name="userId" type="user_id" column="user_id"/>
+        <field name="sourceAmount" type="decimal" column="source_amount" precision="19" scale="4"/>
+        <field name="sourceCurrency" type="currency" column="source_currency" length="3">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+        <field name="convertedAmount" type="decimal" column="converted_amount" precision="19" scale="4"/>
+        <field name="convertedCurrency" type="currency" column="converted_currency" length="3">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+        <field name="rate" type="decimal" column="rate" precision="24" scale="12"/>
+        <field name="rateDate" type="date_immutable" column="rate_date"/>
+        <field name="performedAt" type="datetimetz_immutable" column="performed_at"/>
+    </entity>
+</doctrine-mapping>
