@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    Mapping de App\Domain\Favorite\FavoritePair, hors du Domain (docs/adr/0008-doctrine-orm-mapping-xml.md),
+    pour les paires favorites (RFL-30).
+
+    La contrainte d'unicité (user_id, source_currency, target_currency) garantit qu'un utilisateur n'a
+    qu'une fois la même paire, même avec des requêtes simultanées : DoctrineFavoritePairRepository
+    traduit sa violation en FavoritePairAlreadyAdded. Elle sert aussi d'index à la lecture des paires
+    d'un utilisateur (user_id en tête).
+-->
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\Domain\Favorite\FavoritePair" table="favorite_pairs">
+        <unique-constraints>
+            <unique-constraint name="favorite_pairs_user_source_target_unique" columns="user_id,source_currency,target_currency"/>
+        </unique-constraints>
+
+        <id name="id" type="favorite_pair_id" column="id">
+            <generator strategy="NONE"/>
+        </id>
+
+        <field name="userId" type="user_id" column="user_id"/>
+        <field name="source" type="currency" column="source_currency" length="3">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+        <field name="target" type="currency" column="target_currency" length="3">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+    </entity>
+</doctrine-mapping>
