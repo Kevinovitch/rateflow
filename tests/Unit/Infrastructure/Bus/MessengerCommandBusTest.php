@@ -8,6 +8,7 @@ use App\Application\Conversion\ConversionResult;
 use App\Application\Conversion\ConvertCurrencyCommand;
 use App\Application\Conversion\ConvertCurrencyHandler;
 use App\Application\Conversion\InvalidConversionInput;
+use App\Application\User\UserIdResolver;
 use App\Domain\Money\Currency;
 use App\Domain\Money\NamedCurrency;
 use App\Domain\User\Email;
@@ -77,7 +78,7 @@ final class MessengerCommandBusTest extends TestCase
         ));
 
         return new ConvertCurrencyHandler(
-            $users,
+            new UserIdResolver($users),
             new InMemoryCurrencyCatalog(NamedCurrency::of(Currency::of('EUR'), 'Euro')),
             new InMemoryExchangeRateProvider(),
             new RecordingEventBus(),

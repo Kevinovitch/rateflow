@@ -2,7 +2,7 @@
 
 ## Statut
 
-Accepté (RFL-15). Remplace partiellement [0003](0003-ports-et-doublures-en-memoire.md) (port de l'historique).
+Accepté (RFL-15). Remplace partiellement [0003](0003-ports-et-doublures-en-memoire.md) (port de l'historique). Partiellement remplacé par [0016](0016-lecture-de-l-historique-des-conversions.md) (lecture de l'historique : port de lecture distinct, pas de lecture ajoutée à `ConversionHistory`).
 
 ## Contexte
 

@@ -45,6 +45,7 @@ Routes :
 | `GET` | `/api/v1/me` | Utilisateur connecté : `200` avec `id` et `email` | RFL-9 |
 | `GET` | `/api/v1/currencies` | Devises proposées à la conversion, triées par code : `200` avec une collection JSON-LD dont chaque membre a un `code` et un `name`, sans pagination. Paramètre facultatif `search` (voir [Liste des devises](#liste-des-devises)) | RFL-13 |
 | `POST` | `/api/v1/conversions` | Conversion d'un montant (`{"amount": "100", "source": "EUR", "target": "USD"}`) : `200` avec `amount`, `currency`, `rate`, `rateDate`, `source` et `target` (voir [Conversion](#conversion)) | RFL-14 |
+| `GET` | `/api/v1/conversions` | Historique des conversions de l'utilisateur connecté, de la plus récente à la plus ancienne : `200` avec une collection JSON-LD paginée. Paramètres facultatifs `page`, `itemsPerPage`, `source`, `target`, `from`, `to` (voir [Historique des conversions](#historique-des-conversions)) | RFL-16 |
 
 ## Authentification
 
@@ -191,9 +192,59 @@ curl -s -X POST http://localhost:8080/api/v1/conversions -H "Authorization: Bear
 - Réponse : montant converti (`amount`, dans la devise `currency`, la devise cible), arrondi au demi pair à la précision de la devise cible ; `rate` est le taux exact appliqué, jamais arrondi, et `rateDate` sa date. Montants et taux sont des chaînes.
 - `source` égale à `target` : taux `"1"`, daté du jour, sans appel à Frankfurter.
 - Taux indisponible (Frankfurter indisponible et aucun dernier taux connu) : `503` Problem Details ; paire que la BCE ne cote pas : `422`.
-- Chaque conversion réussie est enregistrée dans l'historique de l'utilisateur, table `conversions` (RFL-15 ; sa lecture viendra avec RFL-16). La réponse reste `200`, sans en-tête `Location`, même si cet enregistrement échoue : l'échec est seulement journalisé (niveau `error`).
+- Chaque conversion réussie est enregistrée dans l'historique de l'utilisateur, table `conversions` (RFL-15), consultable par `GET /api/v1/conversions` (RFL-16). La réponse reste `200`, sans en-tête `Location`, même si cet enregistrement échoue : l'échec est seulement journalisé (niveau `error`).
 
 La conversion passe par le bus de commandes synchrone (`command.bus`), qui rend son résultat ; chaque conversion réussie publie l'événement `ConversionPerformed` sur `event.bus` ([ADR 0014](docs/adr/0014-bus-de-commandes-et-d-evenements.md)). Son écouteur `RecordConversionOnConversionPerformed` l'enregistre dans l'historique, montants et taux en `NUMERIC` ([ADR 0015](docs/adr/0015-historique-des-conversions-sur-evenement.md)).
+
+### Historique des conversions
+
+`GET /api/v1/conversions` (access token requis) renvoie les conversions de l'utilisateur du token, et seulement les siennes, de la plus récente à la plus ancienne, au format JSON-LD d'API Platform :
+
+```bash
+curl -s 'http://localhost:8080/api/v1/conversions?page=2&itemsPerPage=10' \
+    -H 'Accept: application/ld+json' -H "Authorization: Bearer $TOKEN"
+```
+
+```json
+{
+    "@context": "/api/v1/contexts/Conversion",
+    "@id": "/api/v1/conversions",
+    "@type": "Collection",
+    "totalItems": 25,
+    "member": [
+        {
+            "@type": "Conversion",
+            "id": "9fe946a8-e08d-497c-837f-62212ab548c0",
+            "sourceAmount": "1500.00",
+            "source": "EUR",
+            "convertedAmount": "1627.50",
+            "target": "USD",
+            "rate": "1.085",
+            "rateDate": "2026-11-19",
+            "performedAt": "2026-11-20T10:15:00+00:00"
+        }
+    ],
+    "view": {
+        "@id": "/api/v1/conversions?itemsPerPage=10&page=2",
+        "@type": "PartialCollectionView",
+        "first": "/api/v1/conversions?itemsPerPage=10&page=1",
+        "last": "/api/v1/conversions?itemsPerPage=10&page=3",
+        "previous": "/api/v1/conversions?itemsPerPage=10&page=1",
+        "next": "/api/v1/conversions?itemsPerPage=10&page=3"
+    }
+}
+```
+
+(extrait : `member` contient ici dix conversions ; la réponse porte aussi le gabarit de recherche Hydra `search`)
+
+- `page` (1 par défaut) et `itemsPerPage` (30 par défaut, **100 au plus**). `totalItems` compte les conversions retenues, toutes pages confondues ; une page au-delà de la dernière est vide.
+- `source` et `target` : codes ISO 4217 des devises source et cible, comparés à l'identique (`EUR`, pas `eur`). Une devise inconnue ou absente du catalogue donne simplement une liste vide.
+- `from` et `to` : jours `YYYY-MM-DD`, **tous deux inclus**, en heure de Paris (`Europe/Paris`, heure d'été comprise ; paramètre `app.conversion_history.timezone`). `from=2026-11-01&to=2026-11-15` retient les conversions faites du 01/11 à 00:00 au 16/11 à 00:00 exclu, heure de Paris : une conversion du 15/11 à 23:30 est retenue, une du 16/11 à 00:30 ne l'est pas.
+- `page` ou `itemsPerPage` qui n'est pas un entier dans ses bornes, date invalide ou inexistante, `from` postérieur à `to` : `422` Problem Details avec une violation par paramètre refusé.
+- Chaque conversion : `sourceAmount` et `convertedAmount` à la précision de leur devise, `rate` exact, tous en **chaînes** ; `rateDate` ; `performedAt`, instant de la conversion en UTC. Les conversions n'ont pas d'`@id` : aucune route ne sert une conversion seule.
+- L'utilisateur est toujours celui du token : aucun paramètre ne permet de lire l'historique d'un autre.
+
+La requête passe par le bus de queries (`query.bus`) ; la lecture est faite en SQL par Doctrine DBAL, séparée de l'écriture, sur l'index `(user_id, performed_at DESC)` ([ADR 0016](docs/adr/0016-lecture-de-l-historique-des-conversions.md)).
 
 ## Décisions d'architecture
 

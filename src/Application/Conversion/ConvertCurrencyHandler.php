@@ -8,6 +8,7 @@ use App\Application\Bus\CommandHandler;
 use App\Application\Bus\EventBus;
 use App\Application\Clock\Clock;
 use App\Application\User\UnknownUser;
+use App\Application\User\UserIdResolver;
 use App\Domain\Money\Currency;
 use App\Domain\Money\CurrencyCatalog;
 use App\Domain\Money\Exception\CurrencyCatalogUnavailable;
@@ -17,10 +18,6 @@ use App\Domain\Money\Exception\InvalidCurrency;
 use App\Domain\Money\ExchangeRateProvider;
 use App\Domain\Money\Money;
 use App\Domain\Money\NamedCurrency;
-use App\Domain\User\Email;
-use App\Domain\User\Exception\InvalidEmail;
-use App\Domain\User\UserId;
-use App\Domain\User\UserRepository;
 
 /**
  * Convertit un montant (RFL-14), puis publie ConversionPerformed.
@@ -49,7 +46,7 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
     private const string DATE_FORMAT = 'Y-m-d';
 
     public function __construct(
-        private UserRepository $users,
+        private UserIdResolver $userIds,
         private CurrencyCatalog $catalog,
         private ExchangeRateProvider $rates,
         private EventBus $events,
@@ -64,7 +61,7 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
      */
     public function __invoke(ConvertCurrencyCommand $command): ConversionResult
     {
-        $userId = $this->userId($command->userEmail);
+        $userId = $this->userIds->ofEmail($command->userEmail);
         [$amount, $target] = $this->validated($command);
         $source = $amount->currency();
 
@@ -89,20 +86,6 @@ final readonly class ConvertCurrencyHandler implements CommandHandler
             $source->code(),
             $target->code(),
         );
-    }
-
-    /**
-     * @throws UnknownUser
-     */
-    private function userId(string $email): UserId
-    {
-        try {
-            $user = $this->users->ofEmail(Email::fromString($email));
-        } catch (InvalidEmail) {
-            $user = null;
-        }
-
-        return $user?->id() ?? throw UnknownUser::withEmail($email);
     }
 
     /**
