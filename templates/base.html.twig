@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="fr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="color-scheme" content="light dark">
+        <title>{% block title %}RateFlow{% endblock %}</title>
+        {% block importmap %}{{ importmap('app') }}{% endblock %}
+    </head>
+    <body>
+        <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+        <header class="container">
+            <nav aria-label="Navigation principale">
+                <ul>
+                    <li><strong>RateFlow</strong></li>
+                </ul>
+                {# Seulement des liens vers des routes existantes : chaque page ajoutera le sien #}
+                {% set authenticated = is_granted('IS_AUTHENTICATED') %}
+                <ul data-menu="{{ authenticated ? 'authenticated' : 'anonymous' }}">
+                    <li><a href="{{ path('web_home') }}"{% if app.current_route == 'web_home' %} aria-current="page"{% endif %}>Accueil</a></li>
+                    {% if authenticated %}
+                        {# Conversion, Historique, Déconnexion : avec leurs pages (RFL-26 à RFL-28) #}
+                        <li><small>Connecté : {{ app.user.userIdentifier }}</small></li>
+                    {% else %}
+                        {# Connexion, Inscription : avec leurs pages (RFL-26 à RFL-28) #}
+                    {% endif %}
+                </ul>
+            </nav>
+        </header>
+
+        <main id="contenu" class="container">
+            {% for type, messages in app.flashes(['success', 'error']) %}
+                {% for message in messages %}
+                    <article class="flash flash-{{ type }}" role="{{ type == 'error' ? 'alert' : 'status' }}" data-controller="flash">
+                        <p>{{ message }}</p>
+                        <button type="button" class="secondary outline" data-action="flash#close" aria-label="Fermer le message">&times;</button>
+                    </article>
+                {% endfor %}
+            {% endfor %}
+
+            {% block body %}{% endblock %}
+        </main>
+
+        <footer class="container">
+            <small>RateFlow — conversion de devises aux taux de référence de la BCE.</small>
+        </footer>
+    </body>
+</html>

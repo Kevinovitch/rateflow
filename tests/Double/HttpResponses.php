@@ -8,7 +8,7 @@ use Symfony\Component\HttpClient\Response\MockResponse;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
 /**
- * Réponses de tous les clients HTTP du conteneur de test (framework.http_client.mock_response_factory).
+ * Réponses du client frankfurter.client dans le conteneur de test (app.test.frankfurter_transport, config/services.yaml).
  *
  * Le test choisit les prochaines réponses, servies dans l'ordre, et lit les requêtes reçues, options du
  * client scoped comprises. Sans réponse choisie, la requête échoue : aucun test ne part sur le réseau par accident.

@@ -28,6 +28,19 @@ Après le premier démarrage, et à chaque nouvelle migration, créer ou mettre 
 docker compose exec php bin/console doctrine:migrations:migrate
 ```
 
+## Front
+
+L'application web (Twig, [src/UI/Web](src/UI/Web)) est servie sur http://localhost:8080/. Elle n'utilise ni Node ni npm : aucun `package.json`, aucun `node_modules`. [AssetMapper](https://symfony.com/doc/current/frontend/asset_mapper.html) sert les fichiers de [assets/](assets/) tels quels, et l'[importmap](importmap.php) déclare les paquets tiers : Pico.css et Stimulus. Leurs fichiers sont téléchargés dans `assets/vendor/` (ignoré par git) par `composer install`, puis servis par l'application : aucun CDN à l'exécution.
+
+```bash
+# Ajouter un paquet JS ou CSS (exemple : Pico.css)
+docker compose exec php bin/console importmap:require @picocss/pico/css/pico.min.css
+# Retélécharger les paquets de importmap.php (fait aussi par composer install)
+docker compose exec php bin/console importmap:install
+```
+
+En développement, les assets sont servis à la volée. L'image de production les compile au build (`importmap:install` puis `asset-map:compile`, dans `public/assets/` avec des noms versionnés), et nginx les sert directement.
+
 ## Tests
 
 Les tests tournent dans le conteneur `php` (`make test`, ou `make qa` pour l'ensemble des contrôles). Les tests d'intégration et fonctionnels utilisent une base dédiée, `rateflow_test`, sur le même serveur PostgreSQL que la base de développement `rateflow`, qu'ils ne modifient jamais (suffixe `_test` de l'environnement `test`, [config/packages/doctrine.yaml](config/packages/doctrine.yaml)).

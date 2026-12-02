@@ -116,10 +116,19 @@ when@test:
             resource: '../tests/Behat/'
             exclude: '../tests/Behat/bootstrap.php'
 
-        # Réponses de tous les clients HTTP en test (framework.http_client.mock_response_factory) ;
-        # public pour que les tests choisissent la réponse et lisent la requête reçue
+        # Réponses du client frankfurter.client en test ; public pour que les tests choisissent
+        # la réponse et lisent la requête reçue
         App\Tests\Double\HttpResponses:
             public: true
+
+        # Transport simulé de frankfurter.client seulement, jamais du client global http_client
+        # (AssetMapper télécharge l'importmap avec lui). Priorité la plus haute : décorateur le plus
+        # interne, sous le ScopingHttpClient (15) qui applique URL de base, délais et en-têtes.
+        app.test.frankfurter_transport:
+            class: Symfony\Component\HttpClient\MockHttpClient
+            decorates: frankfurter.client
+            decoration_priority: 1000
+            arguments: ['@App\Tests\Double\HttpResponses']
 
         # Public pour que les tests d'intégration vérifient le câblage du port
         App\Domain\Money\ExchangeRateProvider:
