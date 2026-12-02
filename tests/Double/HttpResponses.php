@@ -10,19 +10,23 @@ use Symfony\Contracts\HttpClient\ResponseInterface;
 /**
  * Réponses de tous les clients HTTP du conteneur de test (framework.http_client.mock_response_factory).
  *
- * Le test choisit la prochaine réponse et lit les requêtes reçues, options du client scoped comprises.
- * Sans réponse choisie, la requête échoue : aucun test ne part sur le réseau par accident.
+ * Le test choisit les prochaines réponses, servies dans l'ordre, et lit les requêtes reçues, options du
+ * client scoped comprises. Sans réponse choisie, la requête échoue : aucun test ne part sur le réseau par accident.
  */
 final class HttpResponses
 {
     /** @var list<array{method: string, url: string, options: array<string, mixed>}> */
     public array $requests = [];
 
-    private ?MockResponse $next = null;
+    /** @var list<MockResponse> */
+    private array $next = [];
 
-    public function respondWith(MockResponse $response): void
+    /**
+     * Remplace les réponses en attente : une par requête à venir, dans l'ordre.
+     */
+    public function respondWith(MockResponse ...$responses): void
     {
-        $this->next = $response;
+        $this->next = array_values($responses);
     }
 
     /**
@@ -32,9 +36,6 @@ final class HttpResponses
     {
         $this->requests[] = ['method' => $method, 'url' => $url, 'options' => $options];
 
-        $response = $this->next ?? throw new \LogicException(sprintf('No HTTP response prepared for %s %s.', $method, $url));
-        $this->next = null;
-
-        return $response;
+        return array_shift($this->next) ?? throw new \LogicException(sprintf('No HTTP response prepared for %s %s.', $method, $url));
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Domain\Money;
 
 use App\Domain\Money\Currency;
+use App\Domain\Money\Exception\CurrencyMismatch;
 use App\Domain\Money\Exception\InvalidAmount;
 use App\Domain\Money\Money;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -90,5 +91,33 @@ final class MoneyTest extends TestCase
         self::assertTrue(Money::of('10', $eur)->equals(Money::of('10.00', $eur)));
         self::assertFalse(Money::of('10', $eur)->equals(Money::of('10.01', $eur)));
         self::assertFalse(Money::of('10', $eur)->equals(Money::of('10', Currency::of('USD'))));
+    }
+
+    public function testIsPositiveOnlyAboveZero(): void
+    {
+        $eur = Currency::of('EUR');
+
+        self::assertTrue(Money::of('0.01', $eur)->isPositive());
+        self::assertFalse(Money::of('0', $eur)->isPositive());
+        self::assertFalse(Money::of('-0.01', $eur)->isPositive());
+    }
+
+    public function testIsGreaterThanComparesExactly(): void
+    {
+        $eur = Currency::of('EUR');
+        $limit = Money::of('1000000000', $eur);
+
+        self::assertTrue(Money::of('1000000000.01', $eur)->isGreaterThan($limit));
+        self::assertFalse(Money::of('1000000000.00', $eur)->isGreaterThan($limit));
+        self::assertFalse(Money::of('999999999.99', $eur)->isGreaterThan($limit));
+        // Au-delà de la précision d'un float (2^53) : la comparaison reste exacte
+        self::assertTrue(Money::of('90071992547409.93', $eur)->isGreaterThan(Money::of('90071992547409.92', $eur)));
+    }
+
+    public function testIsGreaterThanRefusesAnotherCurrency(): void
+    {
+        $this->expectExceptionObject(CurrencyMismatch::cannotCompare(Currency::of('EUR'), Currency::of('USD')));
+
+        Money::of('10', Currency::of('EUR'))->isGreaterThan(Money::of('5', Currency::of('USD')));
     }
 }

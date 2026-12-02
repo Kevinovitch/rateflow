@@ -1,9 +1,15 @@
-# CQRS léger (RFL-13, docs/adr/0012-messenger-bus-de-queries.md) : un seul bus, query.bus, synchrone.
-# Aucun transport : chaque query est traitée dans la requête HTTP, et son résultat rendu à l'appelant.
-# Le bus de commandes viendra avec RFL-14.
+# CQRS léger (docs/adr/0012-messenger-bus-de-queries.md, docs/adr/0014-bus-de-commandes-et-d-evenements.md) :
+# trois bus, tous synchrones. Aucun transport : chaque message est traité dans la requête HTTP.
 framework:
     messenger:
         default_bus: query.bus
         buses:
-            # Middlewares par défaut (dont handle_message) ; un handler exactement par query
+            # Middlewares par défaut (dont handle_message) ; un handler exactement par query (RFL-13)
             query.bus: ~
+            # Un handler exactement par commande, dont le résultat est rendu à l'appelant (RFL-14)
+            command.bus: ~
+            # Zéro, un ou plusieurs écouteurs par événement : un événement sans écouteur n'est pas une erreur (RFL-14)
+            event.bus:
+                default_middleware:
+                    enabled: true
+                    allow_no_handlers: true
