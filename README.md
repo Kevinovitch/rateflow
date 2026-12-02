@@ -82,6 +82,19 @@ Routes :
 | `POST` | `/api/v1/conversions` | Conversion d'un montant (`{"amount": "100", "source": "EUR", "target": "USD"}`) : `200` avec `amount`, `currency`, `rate`, `rateDate`, `source` et `target` (voir [Conversion](#conversion)) | RFL-14 |
 | `GET` | `/api/v1/conversions` | Historique des conversions de l'utilisateur connecté, de la plus récente à la plus ancienne : `200` avec une collection JSON-LD paginée. Paramètres facultatifs `page`, `itemsPerPage`, `source`, `target`, `from`, `to` (voir [Historique des conversions](#historique-des-conversions)) | RFL-16 |
 
+## Couverture
+
+`make coverage` (pile démarrée) lance les suites unit, integration et functional avec PCOV, affiche la couverture de lignes de chaque couche et échoue si l'une passe sous son seuil, fixé dans [config/coverage-thresholds.php](config/coverage-thresholds.php) :
+
+| Couche | Seuil |
+|---|---|
+| Domain | 95 % |
+| Application | 95 % |
+| Infrastructure | 90 % |
+| UI | 95 % |
+
+Rapport HTML : `var/coverage/html/index.html` (Clover : `var/coverage/clover.xml`). En CI, le job `coverage` publie ce dossier en artefact `coverage`.
+
 ## Authentification
 
 Toutes les routes sous `/api/v1` exigent un access token, sauf `register`, `login`, `token/refresh` et la documentation (`docs`, ainsi que le point d'entrée `/api/v1` et les contextes JSON-LD d'API Platform, en lecture seule) ; `/health` est hors de l'API. Le token s'envoie dans l'en-tête `Authorization: Bearer <token>` :
@@ -371,8 +384,8 @@ Le workflow GitHub Actions [CI](.github/workflows/ci.yml) s'exécute sur chaque 
 
 1. `quality` : PHP-CS-Fixer (vérification seule) puis PHPStan ;
 2. `architecture` : règles Deptrac ;
-3. `unit` : tests unitaires et couverture du domaine (95 % minimum) ;
-4. `integration` et `functional`, en parallèle, avec PostgreSQL 16 et Redis 7 : tests d'intégration, tests fonctionnels puis scénarios Behat.
+3. `unit` : tests unitaires ;
+4. `integration`, `functional` et `coverage`, en parallèle, avec PostgreSQL 16 et Redis 7 : tests d'intégration, tests fonctionnels puis scénarios Behat, couverture par couche (voir [Couverture](#couverture)).
 
 Chaque job ne démarre que si le précédent a réussi. Le job `terraform` (format, validation et TFLint du code d'infrastructure, sans identifiant AWS) tourne en parallèle, indépendamment des autres.
 
