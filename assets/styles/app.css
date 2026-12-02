@@ -45,3 +45,19 @@ nav form.logout button {
     margin: 0;
     padding: 0.25rem 0.75rem;
 }
+
+/* Formulaire de conversion (RFL-27) : source, bouton d'inversion et cible sur une ligne */
+form.conversion .currencies {
+    display: flex;
+    align-items: flex-end;
+    gap: 1rem;
+}
+
+form.conversion .currencies > div {
+    flex: 1;
+}
+
+form.conversion .currencies button.swap {
+    width: auto;
+    margin-bottom: var(--pico-spacing);
+}

@@ -141,8 +141,10 @@ deptrac:
       - Security
       - Logger
       - Vendor
+    # ConvertCurrency : la commande de conversion et ses refus, sous-couche de l'Application (RFL-27, ADR 0021)
     UIWeb:
       - Application
+      - ConvertCurrency
       - Security
       - Vendor
     Tests:

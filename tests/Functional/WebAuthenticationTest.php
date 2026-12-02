@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Tests\Double\HttpResponses;
+use App\Tests\Integration\KernelServices;
 use Doctrine\DBAL\Connection;
+use Psr\Cache\CacheItemPoolInterface;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpClient\Response\MockResponse;
 
 /**
  * Inscription, connexion et déconnexion du front (RFL-26) : firewall main en session avec CSRF,
@@ -22,10 +26,18 @@ final class WebAuthenticationTest extends WebTestCase
     protected function setUp(): void
     {
         $this->client = self::createClient();
+        // La page de conversion (RFL-27) demande la liste des devises à Frankfurter, simulé : un seul
+        // kernel pour que la réponse préparée reste celle du client, servie une fois puis mise en cache
+        $this->client->disableReboot();
+        $this->exchangeRatesCache()->clear();
+        $currencies = file_get_contents(\dirname(__DIR__) . '/Fixtures/Frankfurter/currencies.json');
+        self::assertIsString($currencies);
+        KernelServices::get(HttpResponses::class)->respondWith(new MockResponse($currencies));
     }
 
     protected function tearDown(): void
     {
+        $this->exchangeRatesCache()->clear();
         $this->deleteUser();
 
         parent::tearDown();
@@ -237,6 +249,11 @@ final class WebAuthenticationTest extends WebTestCase
         self::assertIsScalar($count);
 
         return (int) $count;
+    }
+
+    private function exchangeRatesCache(): CacheItemPoolInterface
+    {
+        return KernelServices::cachePool('cache.exchange_rates');
     }
 
     /**

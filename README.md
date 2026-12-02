@@ -48,10 +48,17 @@ Pages :
 | `/` | Accueil | RFL-25 |
 | `/inscription` | Inscription (adresse e-mail et mot de passe) : connexion automatique, message « Compte créé » et redirection vers `/conversion` | RFL-26 |
 | `/connexion` | Connexion ; « Identifiants invalides » en cas d'échec, puis redirection vers `/conversion` | RFL-26 |
-| `/conversion` | Conversion (réservée aux utilisateurs connectés : sinon redirection vers `/connexion`) | RFL-26 |
+| `/conversion` | Conversion (réservée aux utilisateurs connectés : sinon redirection vers `/connexion`) : montant, devises source et cible, bouton d'inversion ; affiche le montant converti, le taux et sa date | RFL-26, RFL-27 |
 | `/deconnexion` | Déconnexion, en `POST` seulement (bouton « Se déconnecter » du menu), puis redirection vers `/connexion` | RFL-26 |
 
 Le front a son propre firewall, `main`, **en session** avec jetons CSRF (inscription, connexion, déconnexion) et limitation des échecs de connexion dans Redis ; l'API garde le sien, `api`, en JWT. Les deux partagent le même provider d'utilisateurs et les mêmes cas d'usage : un compte créé sur le front se connecte à l'API, et inversement. L'inscription envoie la même commande, `RegisterUser`, sur le bus de commandes ([ADR 0020](docs/adr/0020-deux-firewalls-session-et-jwt.md)). Les messages des composants Symfony (validation, sécurité) sont en français sur le front, en anglais dans l'API.
+
+La page de conversion envoie la même commande que `POST /api/v1/conversions`, `ConvertCurrencyCommand`, sur le même bus de commandes, avec l'utilisateur de la session ; les devises proposées viennent de la query `ListCurrencies` (bus de queries). Aucun appel HTTP interne, aucune règle de conversion ni de validation dans le front ([ADR 0021](docs/adr/0021-echecs-de-conversion-lus-par-le-front.md)) :
+
+- **Saisie** : le montant est un champ texte, jamais un nombre ; la virgule décimale est acceptée (« 12,50 »). Les refus du cas d'usage s'affichent en français sous le champ concerné (« Le montant doit être strictement positif. »).
+- **Affichage** : filtres Twig de [DecimalExtension](src/UI/Web/Twig/DecimalExtension.php), qui réécrivent la chaîne décimale sans float : `fr_decimal` (« 108.50 » → « 108,50 », espace insécable entre les milliers) et `fr_rate` (au moins 4 décimales : « 1.085 » → « 1,0850 », jamais tronqué ni arrondi au-delà). L'API et la base gardent le taux tel que publié.
+- **Inversion** : le contrôleur Stimulus `swap` ([assets/controllers/swap_controller.js](assets/controllers/swap_controller.js)) échange les deux devises sans rechargement ; sans JavaScript, le bouton reste caché et le formulaire fonctionne.
+- **Taux indisponibles** (ni Frankfurter ni cache) : « Les taux de change sont momentanément indisponibles. Réessayez dans quelques instants. » (statut 503), jamais une erreur 500.
 
 ## Tests
 

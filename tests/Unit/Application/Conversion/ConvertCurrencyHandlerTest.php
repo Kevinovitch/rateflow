@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Application\Conversion;
 
+use App\Application\Conversion\ConversionInputRefusal;
 use App\Application\Conversion\ConversionPerformed;
 use App\Application\Conversion\ConversionResult;
 use App\Application\Conversion\ConvertCurrencyCommand;
@@ -125,32 +126,33 @@ final class ConvertCurrencyHandlerTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string, string, string, string}>
+     * @return iterable<string, array{string, string, string, string, string, ConversionInputRefusal}>
      */
     public static function invalidInputs(): iterable
     {
-        // [montant, source, cible, champ en erreur, message]
-        yield 'montant négatif' => ['-5', 'EUR', 'USD', 'amount', 'This value should be strictly positive.'];
-        yield 'montant nul' => ['0.00', 'EUR', 'USD', 'amount', 'This value should be strictly positive.'];
-        yield 'montant non décimal' => ['1e3', 'EUR', 'USD', 'amount', 'This value should be a decimal number written as a string, e.g. "100.50".'];
-        yield 'montant avec virgule' => ['100,50', 'EUR', 'USD', 'amount', 'This value should be a decimal number written as a string, e.g. "100.50".'];
-        yield 'montant avec signe +' => ['+100', 'EUR', 'USD', 'amount', 'This value should be a decimal number written as a string, e.g. "100.50".'];
-        yield 'décimales en trop pour EUR' => ['100.123', 'EUR', 'USD', 'amount', 'Amount "100.123" has more than 2 decimal(s), the precision of EUR.'];
-        yield 'décimale en trop pour JPY' => ['100.5', 'JPY', 'EUR', 'amount', 'Amount "100.5" has more than 0 decimal(s), the precision of JPY.'];
-        yield 'au-delà du plafond' => ['1000000000.01', 'EUR', 'USD', 'amount', 'This value should be less than or equal to 1000000000.'];
-        yield 'code inconnu en cible' => ['100', 'EUR', 'XYZ', 'target', '"XYZ" is not a current ISO 4217 currency code (three uppercase letters, e.g. "EUR").'];
-        yield 'code en minuscules' => ['100', 'eur', 'USD', 'source', '"eur" is not a current ISO 4217 currency code (three uppercase letters, e.g. "EUR").'];
-        yield 'devise ISO hors catalogue' => ['100', 'EUR', 'RUB', 'target', 'The currency "RUB" is not available for conversion.'];
+        // [montant, source, cible, champ en erreur, message, motif]
+        yield 'montant négatif' => ['-5', 'EUR', 'USD', 'amount', 'This value should be strictly positive.', ConversionInputRefusal::AmountNotPositive];
+        yield 'montant nul' => ['0.00', 'EUR', 'USD', 'amount', 'This value should be strictly positive.', ConversionInputRefusal::AmountNotPositive];
+        yield 'montant non décimal' => ['1e3', 'EUR', 'USD', 'amount', 'This value should be a decimal number written as a string, e.g. "100.50".', ConversionInputRefusal::AmountNotDecimal];
+        yield 'montant avec virgule' => ['100,50', 'EUR', 'USD', 'amount', 'This value should be a decimal number written as a string, e.g. "100.50".', ConversionInputRefusal::AmountNotDecimal];
+        yield 'montant avec signe +' => ['+100', 'EUR', 'USD', 'amount', 'This value should be a decimal number written as a string, e.g. "100.50".', ConversionInputRefusal::AmountNotDecimal];
+        yield 'décimales en trop pour EUR' => ['100.123', 'EUR', 'USD', 'amount', 'Amount "100.123" has more than 2 decimal(s), the precision of EUR.', ConversionInputRefusal::AmountTooPrecise];
+        yield 'décimale en trop pour JPY' => ['100.5', 'JPY', 'EUR', 'amount', 'Amount "100.5" has more than 0 decimal(s), the precision of JPY.', ConversionInputRefusal::AmountTooPrecise];
+        yield 'au-delà du plafond' => ['1000000000.01', 'EUR', 'USD', 'amount', 'This value should be less than or equal to 1000000000.', ConversionInputRefusal::AmountTooLarge];
+        yield 'code inconnu en cible' => ['100', 'EUR', 'XYZ', 'target', '"XYZ" is not a current ISO 4217 currency code (three uppercase letters, e.g. "EUR").', ConversionInputRefusal::UnknownCurrency];
+        yield 'code en minuscules' => ['100', 'eur', 'USD', 'source', '"eur" is not a current ISO 4217 currency code (three uppercase letters, e.g. "EUR").', ConversionInputRefusal::UnknownCurrency];
+        yield 'devise ISO hors catalogue' => ['100', 'EUR', 'RUB', 'target', 'The currency "RUB" is not available for conversion.', ConversionInputRefusal::UnavailableCurrency];
     }
 
     #[DataProvider('invalidInputs')]
-    public function testRefusesInvalidInputTargetingTheFieldWithoutRateNorEvent(string $amount, string $source, string $target, string $field, string $message): void
+    public function testRefusesInvalidInputTargetingTheFieldWithoutRateNorEvent(string $amount, string $source, string $target, string $field, string $message, ConversionInputRefusal $refusal): void
     {
         try {
             $this->convert($amount, $source, $target);
             self::fail('InvalidConversionInput expected.');
         } catch (InvalidConversionInput $exception) {
             self::assertSame([$field => $message], $exception->errors());
+            self::assertSame([$field => $refusal], $exception->refusals());
             self::assertSame($field . ': ' . $message, $exception->getMessage());
         }
 
