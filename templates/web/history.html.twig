@@ -1,0 +1,84 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Historique — RateFlow{% endblock %}
+
+{% block body %}
+    <h1>Historique</h1>
+
+    {# Filtres en GET : un nouveau filtre repart de la première page #}
+    <form method="get" action="{{ path('web_history') }}" class="history-filters" role="search">
+        <fieldset role="group">
+            <input type="text" name="source" value="{{ filters.source ?? '' }}" placeholder="Devise source (EUR)" aria-label="Devise source" maxlength="3" autocomplete="off">
+            <input type="text" name="target" value="{{ filters.target ?? '' }}" placeholder="Devise cible (USD)" aria-label="Devise cible" maxlength="3" autocomplete="off">
+            <button type="submit">Filtrer</button>
+        </fieldset>
+        {% if filters is not empty %}
+            <p><a href="{{ path('web_history') }}">Retirer les filtres</a></p>
+        {% endif %}
+    </form>
+
+    {% if error %}
+        <article class="flash flash-error" role="alert" data-history="error">
+            <p>{{ error }}</p>
+        </article>
+        <p><a href="{{ path('web_history', filters) }}">Revenir à la première page</a></p>
+    {% elseif history.totalItems == 0 %}
+        <section data-history="empty">
+            {% if filters is empty %}
+                <p>Vous n'avez encore fait aucune conversion.</p>
+            {% else %}
+                <p>Aucune conversion ne correspond à ces filtres.</p>
+            {% endif %}
+            <p><a href="{{ path('web_conversion') }}">Faire une conversion</a></p>
+        </section>
+    {% elseif history.conversions is empty %}
+        <section data-history="beyond-last-page">
+            <p>Cette page ne contient aucune conversion : l'historique compte {{ last_page }} page{{ last_page > 1 ? 's' }}.</p>
+            <p><a href="{{ path('web_history', filters|merge({page: last_page})) }}">Aller à la dernière page</a></p>
+        </section>
+    {% else %}
+        <div class="overflow-auto">
+            <table data-history="conversions">
+                <thead>
+                    <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Montant source</th>
+                        <th scope="col">Montant converti</th>
+                        <th scope="col">Taux</th>
+                        <th scope="col">Date du taux</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for conversion in history.conversions %}
+                        <tr>
+                            <td><time datetime="{{ conversion.performedAt }}">{{ conversion.performedAt|date('d/m/Y H:i', timezone) }}</time></td>
+                            <td class="number">{{ conversion.sourceAmount|fr_decimal }} {{ conversion.source }}</td>
+                            <td class="number">{{ conversion.convertedAmount|fr_decimal }} {{ conversion.target }}</td>
+                            <td class="number">{{ conversion.rate|fr_rate }}</td>
+                            {# Jour seul, sans changement de fuseau #}
+                            <td><time datetime="{{ conversion.rateDate }}">{{ conversion.rateDate|date('d/m/Y', false) }}</time></td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% endif %}
+
+    {% if history and history.totalItems > 0 %}
+        <nav aria-label="Pagination de l'historique" class="pagination">
+            <ul>
+                {% if history.page > 1 %}
+                    <li><a href="{{ path('web_history', filters|merge({page: min(history.page - 1, last_page)})) }}" rel="prev">Précédent</a></li>
+                {% endif %}
+            </ul>
+            <ul>
+                <li data-history="page">{% if history.page <= last_page %}Page {{ history.page }} sur {{ last_page }} · {% endif %}{{ history.totalItems }} conversion{{ history.totalItems > 1 ? 's' }}</li>
+            </ul>
+            <ul>
+                {% if history.page < last_page %}
+                    <li><a href="{{ path('web_history', filters|merge({page: history.page + 1})) }}" rel="next">Suivant</a></li>
+                {% endif %}
+            </ul>
+        </nav>
+    {% endif %}
+{% endblock %}

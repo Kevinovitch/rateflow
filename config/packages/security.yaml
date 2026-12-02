@@ -80,5 +80,6 @@ security:
         - { path: ^/api/v1(/index(\.[^/]+)?)?$, roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
         - { path: ^/api/v1/(contexts|\.well-known/genid|validation_errors)/, roles: PUBLIC_ACCESS, methods: [GET, HEAD] }
         - { path: ^/api/v1(/|$), roles: IS_AUTHENTICATED_FULLY }
-        # Front (RFL-26) : sans session, redirection vers /connexion (point d'entrée form_login)
+        # Front (RFL-26, RFL-28) : sans session, redirection vers /connexion (point d'entrée form_login)
         - { path: ^/conversion$, roles: ROLE_USER }
+        - { path: ^/historique$, roles: ROLE_USER }

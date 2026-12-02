@@ -61,3 +61,17 @@ form.conversion .currencies button.swap {
     width: auto;
     margin-bottom: var(--pico-spacing);
 }
+
+/* Historique (RFL-28) : montants et taux alignés à droite, devises des filtres en majuscules */
+td.number {
+    text-align: right;
+    white-space: nowrap;
+}
+
+.history-filters input {
+    text-transform: uppercase;
+}
+
+.history-filters input::placeholder {
+    text-transform: none;
+}
