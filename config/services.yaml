@@ -47,6 +47,7 @@ services:
             - '../src/Infrastructure/Security/SecurityUser.php'
             # DTO de réponse et constantes de l'API Frankfurter, utilisés par les adaptateurs
             - '../src/Infrastructure/ExchangeRate/Frankfurter/PairRateResponse.php'
+            - '../src/Infrastructure/ExchangeRate/Frankfurter/TimeSeriesResponse.php'
             - '../src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterApi.php'
             # Classe du service exception_listener de Symfony, posée par LogLevelPass (compilation)
             - '../src/Infrastructure/Logging/HttpErrorListener.php'
@@ -74,6 +75,7 @@ services:
     App\Domain\User\PasswordHasher: '@App\Infrastructure\Security\SymfonyPasswordHasher'
     App\Domain\Money\ExchangeRateProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider'
     App\Domain\Money\CurrencyCatalog: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog'
+    App\Domain\Money\RateHistoryProvider: '@App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterRateHistoryProvider'
 
     # Lecture de l'historique (RFL-16) : les jours des filtres sont ceux du fuseau configuré
     App\Application\History\ListConversionsHandler:
@@ -88,6 +90,11 @@ services:
 
     # Décoré par App\Infrastructure\ExchangeRate\Cache\CachedCurrencyCatalog (#[AsDecorator], RFL-13)
     App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog:
+        arguments:
+            $client: '@frankfurter.client'
+
+    # Décoré par App\Infrastructure\ExchangeRate\Cache\CachedRateHistoryProvider (#[AsDecorator], RFL-31)
+    App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterRateHistoryProvider:
         arguments:
             $client: '@frankfurter.client'
 
@@ -136,4 +143,7 @@ when@test:
         # Public pour que les tests d'intégration vérifient le câblage du port
         App\Domain\Money\ExchangeRateProvider:
             alias: App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider
+            public: true
+        App\Domain\Money\RateHistoryProvider:
+            alias: App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterRateHistoryProvider
             public: true

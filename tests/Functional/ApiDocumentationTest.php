@@ -118,6 +118,41 @@ final class ApiDocumentationTest extends WebTestCase
         );
     }
 
+    public function testPairHistoryIsDocumented(): void
+    {
+        $operation = self::at($this->openApiDocument(), 'paths', '/api/v1/rates/{from}/{to}/history', 'get');
+        self::assertIsArray($operation, 'GET /api/v1/rates/{from}/{to}/history absent du document OpenAPI');
+
+        self::assertSame([['JWT' => []]], self::at($operation, 'security'));
+        self::assertNull(self::at($operation, 'requestBody'));
+
+        $parameters = self::at($operation, 'parameters');
+        self::assertIsArray($parameters);
+        self::assertSame(
+            [['from', 'path', true], ['to', 'path', true], ['period', 'query', true]],
+            array_map(static fn(mixed $parameter): array => [self::at($parameter, 'name'), self::at($parameter, 'in'), self::at($parameter, 'required')], $parameters),
+        );
+        self::assertSame(['1W', '1M', '3M', '1Y'], self::at($parameters, '2', 'schema', 'enum'));
+
+        $responses = self::at($operation, 'responses');
+        self::assertIsArray($responses);
+        self::assertSame([200, 401, 422, 503], array_map(intval(...), array_keys($responses)));
+        foreach (['401', '422', '503'] as $status) {
+            self::assertSame(
+                ['$ref' => self::PROBLEM_DETAILS_REF],
+                self::at($responses, $status, 'content', ProblemDetailsExceptionListener::CONTENT_TYPE, 'schema'),
+            );
+        }
+
+        $ok = self::at($responses, '200', 'content', 'application/json');
+        self::assertSame(['from', 'to', 'period', 'rates'], self::at($ok, 'schema', 'required'));
+        self::assertSame(['date', 'rate'], self::at($ok, 'schema', 'properties', 'rates', 'items', 'required'));
+        // Taux en chaîne décimale, jamais en nombre (ADR 0010)
+        self::assertSame('string', self::at($ok, 'schema', 'properties', 'rates', 'items', 'properties', 'rate', 'type'));
+        self::assertSame('1.0935', self::at($ok, 'example', 'rates', '0', 'rate'));
+        self::assertSame('period', self::at($responses, '422', 'content', ProblemDetailsExceptionListener::CONTENT_TYPE, 'example', 'violations', '0', 'propertyPath'));
+    }
+
     public function testProblemDetailsSchemaDescribesViolations(): void
     {
         $schema = self::at($this->openApiDocument(), 'components', 'schemas', OpenApiFactory::PROBLEM_DETAILS_SCHEMA);
@@ -138,7 +173,7 @@ final class ApiDocumentationTest extends WebTestCase
         $keys = self::keys($paths);
         sort($keys);
         self::assertSame(
-            ['/api/v1/conversions', '/api/v1/currencies', '/api/v1/login', '/api/v1/logout', '/api/v1/me', '/api/v1/register', '/api/v1/token/refresh'],
+            ['/api/v1/conversions', '/api/v1/currencies', '/api/v1/login', '/api/v1/logout', '/api/v1/me', '/api/v1/rates/{from}/{to}/history', '/api/v1/register', '/api/v1/token/refresh'],
             $keys,
         );
     }

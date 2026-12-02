@@ -7,6 +7,7 @@ namespace App\Tests\Integration\Infrastructure\ExchangeRate\Frankfurter;
 use App\Domain\Money\Currency;
 use App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterCurrencyCatalog;
 use App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterExchangeRateProvider;
+use App\Infrastructure\ExchangeRate\Frankfurter\FrankfurterRateHistoryProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpClient\MockHttpClient;
@@ -55,7 +56,7 @@ final class FrankfurterApiVersionTest extends TestCase
     {
         $files = array_keys(iterator_to_array(self::frankfurterFiles()));
 
-        foreach (['.env', 'docker/prod/env.local.php', 'config/packages/framework.yaml', 'src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterExchangeRateProvider.php', 'src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterCurrencyCatalog.php'] as $expected) {
+        foreach (['.env', 'docker/prod/env.local.php', 'config/packages/framework.yaml', 'src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterExchangeRateProvider.php', 'src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterCurrencyCatalog.php', 'src/Infrastructure/ExchangeRate/Frankfurter/FrankfurterRateHistoryProvider.php'] as $expected) {
             self::assertContains($expected, $files);
         }
     }
@@ -94,9 +95,27 @@ final class FrankfurterApiVersionTest extends TestCase
         }
     }
 
+    public function testRateHistoryAdapterSendsProvidersEcb(): void
+    {
+        $urls = [];
+        $client = new MockHttpClient(static function (string $method, string $url) use (&$urls): MockResponse {
+            $urls[] = $url;
+
+            return new MockResponse('[{"date":"2026-12-01","base":"EUR","quote":"USD","rate":1.0907}]');
+        }, 'https://api.frankfurter.dev/v2/');
+
+        $day = new \DateTimeImmutable('2026-12-01');
+        (new FrankfurterRateHistoryProvider($client))->ratesBetween(Currency::of('EUR'), Currency::of('USD'), $day, $day);
+
+        self::assertCount(1, $urls);
+        self::assertStringStartsWith('https://api.frankfurter.dev/v2/rates?', $urls[0]);
+        parse_str((string) parse_url($urls[0], \PHP_URL_QUERY), $query);
+        self::assertSame('ecb', $query['providers'] ?? null, $urls[0]);
+    }
+
     public function testEveryClientCallInTheAdaptersCarriesTheEcbScope(): void
     {
-        foreach (['FrankfurterExchangeRateProvider', 'FrankfurterCurrencyCatalog'] as $adapter) {
+        foreach (['FrankfurterExchangeRateProvider', 'FrankfurterCurrencyCatalog', 'FrankfurterRateHistoryProvider'] as $adapter) {
             $source = file_get_contents(\dirname(__DIR__, 5) . '/src/Infrastructure/ExchangeRate/Frankfurter/' . $adapter . '.php');
             self::assertIsString($source);
 

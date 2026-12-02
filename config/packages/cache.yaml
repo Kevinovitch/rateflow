@@ -20,6 +20,8 @@ framework:
             # l'environnement : les clés de test ne touchent pas celles de dev.
             # Contient aussi la liste des devises (RFL-13, App\Infrastructure\ExchangeRate\Cache\CachedCurrencyCatalog,
             # clés « currencies.* ») : mêmes données de Frankfurter, même connexion à délais courts.
+            # Et les séries de taux d'une paire (RFL-31, App\Infrastructure\ExchangeRate\Cache\CachedRateHistoryProvider,
+            # clés « history.* », une heure, docs/adr/0023-evolution-d-une-paire.md).
             cache.exchange_rates:
                 adapter: cache.adapter.redis
                 provider: app.exchange_rates.redis

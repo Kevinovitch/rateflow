@@ -6,7 +6,9 @@ namespace App\Tests\Integration\Infrastructure\ExchangeRate\Frankfurter;
 
 use App\Domain\Money\Currency;
 use App\Domain\Money\ExchangeRateProvider;
+use App\Domain\Money\RateHistoryProvider;
 use App\Infrastructure\ExchangeRate\Cache\CachedExchangeRateProvider;
+use App\Infrastructure\ExchangeRate\Cache\CachedRateHistoryProvider;
 use App\Tests\Double\HttpResponses;
 use App\Tests\Integration\KernelServices;
 use PHPUnit\Framework\TestCase;
@@ -51,5 +53,26 @@ final class FrankfurterWiringTest extends TestCase
         $headers = $request['options']['normalized_headers'] ?? null;
         self::assertIsArray($headers);
         self::assertSame(['Accept: application/json'], $headers['accept'] ?? null);
+    }
+
+    public function testRateHistoryPortIsWiredToFrankfurterThroughTheCacheAndTheScopedClient(): void
+    {
+        $responses = KernelServices::get(HttpResponses::class);
+        $responses->respondWith(new MockResponse('[{"date":"2026-12-01","base":"EUR","quote":"USD","rate":1.0907}]'));
+
+        $provider = KernelServices::get(RateHistoryProvider::class);
+        $day = new \DateTimeImmutable('2026-12-01', new \DateTimeZone('UTC'));
+        $rates = $provider->ratesBetween(Currency::of('EUR'), Currency::of('USD'), $day, $day);
+
+        self::assertInstanceOf(CachedRateHistoryProvider::class, $provider);
+        self::assertSame('1.0907', $rates[0]->rate());
+
+        self::assertCount(1, $responses->requests);
+        self::assertSame('https://api.frankfurter.dev/v2/rates?providers=ecb&base=EUR&quotes=USD&from=2026-12-01&to=2026-12-01', $responses->requests[0]['url']);
+        self::assertEquals(5, $responses->requests[0]['options']['max_duration'] ?? null);
+
+        // Servie par Redis au second appel
+        $provider->ratesBetween(Currency::of('EUR'), Currency::of('USD'), $day, $day);
+        self::assertCount(1, KernelServices::get(HttpResponses::class)->requests);
     }
 }

@@ -27,6 +27,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0019](0019-journaux-json-et-correlation.md) | Journaux JSON vers CloudWatch, identifiant de corrélation et proxies de confiance | Accepté, remplace partiellement [0017](0017-limitation-de-debit.md) (IP du client derrière l'équilibreur) |
 | [0020](0020-deux-firewalls-session-et-jwt.md) | Deux firewalls, session pour le front et JWT pour l'API, cas d'usage partagés | Accepté |
 | [0021](0021-echecs-de-conversion-lus-par-le-front.md) | Échecs de conversion lus par le front sans les exceptions du Domain | Accepté |
+| [0023](0023-evolution-d-une-paire.md) | Évolution d'une paire : série BCE de Frankfurter, cache d'une heure sans repli | Accepté |
 
 ## Mode d'emploi
 
