@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\Exception\BadCredentialsException;
+use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 
 final class AuthenticationProblemDetailsListenerTest extends TestCase
 {
@@ -39,6 +40,38 @@ final class AuthenticationProblemDetailsListenerTest extends TestCase
         $response = $this->assertProblem($event->getResponse(), AuthenticationProblemDetailsListener::INVALID_CREDENTIALS);
         self::assertSame('Bearer', $response->headers->get('WWW-Authenticate'));
         self::assertStringNotContainsString('alice', (string) $response->getContent());
+    }
+
+    public function testTooManyLoginAttemptsIs429WithRetryAfterInSeconds(): void
+    {
+        $event = new AuthenticationFailureEvent(
+            new TooManyLoginAttemptsAuthenticationException(2),
+            new JWTAuthenticationFailureResponse('Too many failed login attempts, please try again in 2 minutes.'),
+        );
+
+        $this->listener->onLoginFailure($event);
+
+        $response = $event->getResponse();
+        self::assertNotNull($response);
+        self::assertSame(Response::HTTP_TOO_MANY_REQUESTS, $response->getStatusCode());
+        self::assertSame(ProblemDetailsExceptionListener::CONTENT_TYPE, $response->headers->get('Content-Type'));
+        self::assertSame('120', $response->headers->get('Retry-After'));
+        self::assertFalse($response->headers->has('WWW-Authenticate'));
+        self::assertSame([
+            'type' => 'about:blank',
+            'title' => 'Too Many Requests',
+            'status' => 429,
+            'detail' => AuthenticationProblemDetailsListener::TOO_MANY_LOGIN_ATTEMPTS,
+        ], json_decode((string) $response->getContent(), true, flags: \JSON_THROW_ON_ERROR));
+    }
+
+    public function testTooManyLoginAttemptsWithoutDelayStillGivesARetryAfter(): void
+    {
+        $event = new AuthenticationFailureEvent(new TooManyLoginAttemptsAuthenticationException(), null);
+
+        $this->listener->onLoginFailure($event);
+
+        self::assertSame('1', $event->getResponse()?->headers->get('Retry-After'));
     }
 
     public function testMissingInvalidAndExpiredAccessTokens(): void

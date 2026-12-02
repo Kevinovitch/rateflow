@@ -83,6 +83,38 @@ Choix et alternatives : [ADR 0009](docs/adr/0009-jwt-sans-etat-refresh-token.md)
 
 Versioning : toutes les routes sont préfixées par `/api/v1` ; les évolutions incompatibles seront publiées sous `/api/v2`.
 
+## Limitation de débit
+
+Deux limites, comptées dans Redis (pool `cache.rate_limiter`) et donc partagées par toutes les instances de l'application ([ADR 0017](docs/adr/0017-limitation-de-debit.md)) ; valeurs dans [config/packages/rate_limiter.yaml](config/packages/rate_limiter.yaml) :
+
+| Route | Limite | Clé |
+|---|---|---|
+| `POST /api/v1/conversions` | 60 requêtes par minute, fenêtre glissante | utilisateur authentifié (pas l'IP) |
+| `POST /api/v1/login` | 5 tentatives par minute (fenêtre fixe), remises à zéro par une connexion réussie ; 25 par minute pour une même IP | adresse + IP |
+
+Au-delà, la requête est refusée avant tout traitement (aucune conversion faite ni enregistrée, mot de passe non vérifié) : `429` Problem Details avec l'en-tête `Retry-After` (secondes avant de réessayer ; arrondi à la minute supérieure pour la connexion).
+
+```http
+HTTP/1.1 429 Too Many Requests
+Content-Type: application/problem+json
+Retry-After: 42
+RateLimit-Limit: 60
+RateLimit-Remaining: 0
+RateLimit-Reset: 42
+
+{"type": "about:blank", "title": "Too Many Requests", "status": 429, "detail": "Too many conversion requests. Retry after the delay given by the Retry-After header."}
+```
+
+Toute réponse de `POST /api/v1/conversions` (`200`, `422`, `429`…) porte les en-têtes :
+
+| En-tête | Valeur |
+|---|---|
+| `RateLimit-Limit` | Requêtes permises par fenêtre (60) |
+| `RateLimit-Remaining` | Requêtes encore permises |
+| `RateLimit-Reset` | Secondes avant qu'une requête soit de nouveau acceptée : `0` tant qu'il en reste, égal à `Retry-After` sur une `429` |
+
+Si Redis est indisponible, les requêtes passent sans limite plutôt que d'échouer. Pour remettre les compteurs à zéro : `docker compose exec php bin/console cache:pool:clear cache.rate_limiter`. En environnement `test`, les limites sont relevées ; les tests de la limitation (`tests/Functional/RateLimitTest.php`) rétablissent celles de production.
+
 ## Format des erreurs
 
 Les erreurs de l'API suivent le format Problem Details ([RFC 7807](https://www.rfc-editor.org/rfc/rfc7807), mise à jour par la [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)), avec le Content-Type `application/problem+json` :
@@ -97,6 +129,8 @@ Les erreurs de l'API suivent le format Problem Details ([RFC 7807](https://www.r
 ```
 
 Toute `401` (token absent, invalide ou expiré, identifiants ou refresh token refusés) suit ce format, avec un `detail` fixe par cas. Des identifiants refusés donnent toujours `Invalid credentials.`, que l'adresse existe ou non.
+
+Trop d'échecs de connexion donnent une `429` au même format (et non une `401`), avec `Retry-After` (voir [Limitation de débit](#limitation-de-débit)).
 
 Pour une erreur serveur (5xx), `detail` reste générique (`An unexpected error occurred.`) hors mode debug : aucun message interne ni trace n'est exposé. Pour un 404, `detail` est toujours `The requested resource was not found.` : le message de routage Symfony n'est pas exposé. Les en-têtes portés par l'exception (`Retry-After`, `WWW-Authenticate`…) sont conservés.
 
@@ -125,7 +159,7 @@ Statuts couverts à terme :
 | 404 | Route ou ressource inconnue | RFL-18 |
 | 422 | Données invalides (inscription, conversion) | RFL-8, RFL-14 |
 | 401 | Authentification JWT absente ou invalide | RFL-9 |
-| 429 | Limite de requêtes dépassée | RFL-19 |
+| 429 | Limite de requêtes dépassée (conversions, échecs de connexion), avec `Retry-After` | RFL-19 |
 | 422 | Devise non cotée par le fournisseur de taux (`UnsupportedCurrency`) | RFL-12 |
 | 503 | Aucun taux disponible : Frankfurter indisponible et aucun dernier taux connu (`ExchangeRateUnavailable`) | RFL-11, RFL-12 |
 | 422 | Paramètre `search` de la liste des devises de plus de 50 caractères | RFL-13 |
@@ -205,6 +239,7 @@ curl -s -X POST http://localhost:8080/api/v1/conversions -H "Authorization: Bear
 - Réponse : montant converti (`amount`, dans la devise `currency`, la devise cible), arrondi au demi pair à la précision de la devise cible ; `rate` est le taux exact appliqué, jamais arrondi, et `rateDate` sa date. Montants et taux sont des chaînes.
 - `source` égale à `target` : taux `"1"`, daté du jour, sans appel à Frankfurter.
 - Taux indisponible (Frankfurter indisponible et aucun dernier taux connu) : `503` Problem Details ; paire que la BCE ne cote pas : `422`.
+- Au plus 60 requêtes par minute et par utilisateur : au-delà, `429` avec `Retry-After` ; chaque réponse porte `RateLimit-Limit`, `RateLimit-Remaining` et `RateLimit-Reset` (voir [Limitation de débit](#limitation-de-débit)).
 - Chaque conversion réussie est enregistrée dans l'historique de l'utilisateur, table `conversions` (RFL-15), consultable par `GET /api/v1/conversions` (RFL-16). La réponse reste `200`, sans en-tête `Location`, même si cet enregistrement échoue : l'échec est seulement journalisé (niveau `error`).
 
 La conversion passe par le bus de commandes synchrone (`command.bus`), qui rend son résultat ; chaque conversion réussie publie l'événement `ConversionPerformed` sur `event.bus` ([ADR 0014](docs/adr/0014-bus-de-commandes-et-d-evenements.md)). Son écouteur `RecordConversionOnConversionPerformed` l'enregistre dans l'historique, montants et taux en `NUMERIC` ([ADR 0015](docs/adr/0015-historique-des-conversions-sur-evenement.md)).

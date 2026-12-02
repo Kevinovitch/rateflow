@@ -10,6 +10,7 @@ use Lexik\Bundle\JWTAuthenticationBundle\Events;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Security\Core\Exception\TooManyLoginAttemptsAuthenticationException;
 
 /**
  * Rend en Problem Details (RFC 7807 / 9457) les échecs d'authentification du firewall api (RFL-9),
@@ -18,6 +19,9 @@ use Symfony\Component\HttpFoundation\Response;
  * Lexik et Gesdinet répondent eux-mêmes, sans lever d'exception jusqu'au kernel : on remplace
  * leur réponse JSON ({code, message}) via leurs événements. Le statut et les en-têtes
  * (« WWW-Authenticate: Bearer ») de la réponse d'origine sont conservés.
+ *
+ * Trop d'échecs de connexion (login_throttling, RFL-19, docs/adr/0017-limitation-de-debit.md) : 429
+ * avec Retry-After au lieu de la 401 de Lexik.
  *
  * Le détail est fixe pour chaque cas : il ne reprend jamais le message de l'exception, qui pourrait
  * révéler si une adresse existe ou contenir le token reçu.
@@ -29,6 +33,7 @@ final class AuthenticationProblemDetailsListener
     public const string TOKEN_INVALID = 'The access token is invalid.';
     public const string TOKEN_EXPIRED = 'The access token has expired.';
     public const string REFRESH_TOKEN_INVALID = 'The refresh token is invalid or expired.';
+    public const string TOO_MANY_LOGIN_ATTEMPTS = 'Too many failed login attempts. Retry after the delay given by the Retry-After header.';
 
     /**
      * Identifiants refusés à la connexion : même détail que l'adresse existe ou non.
@@ -36,6 +41,14 @@ final class AuthenticationProblemDetailsListener
     #[AsEventListener(event: Events::AUTHENTICATION_FAILURE)]
     public function onLoginFailure(AuthenticationFailureEvent $event): void
     {
+        $exception = $event->getException();
+
+        if ($exception instanceof TooManyLoginAttemptsAuthenticationException) {
+            $event->setResponse($this->tooManyLoginAttempts($exception));
+
+            return;
+        }
+
         $event->setResponse($this->problem(self::INVALID_CREDENTIALS, $event->getResponse()));
     }
 
@@ -69,9 +82,24 @@ final class AuthenticationProblemDetailsListener
         $event->setResponse($this->problem(self::REFRESH_TOKEN_INVALID, $event->getResponse()));
     }
 
-    private function problem(string $detail, ?Response $original): JsonResponse
+    /**
+     * Le limiteur ne transmet que le délai arrondi à la minute supérieure (seuil de l'exception) :
+     * Retry-After en est la valeur en secondes, jamais plus courte que l'attente réelle.
+     */
+    private function tooManyLoginAttempts(TooManyLoginAttemptsAuthenticationException $exception): JsonResponse
     {
-        $status = $original?->getStatusCode() ?? Response::HTTP_UNAUTHORIZED;
+        $minutes = $exception->getMessageData()['%minutes%'] ?? null;
+        $retryAfter = max(1, (\is_int($minutes) ? $minutes : 0) * 60);
+
+        $response = $this->problem(self::TOO_MANY_LOGIN_ATTEMPTS, null, Response::HTTP_TOO_MANY_REQUESTS);
+        $response->headers->set('Retry-After', (string) $retryAfter);
+
+        return $response;
+    }
+
+    private function problem(string $detail, ?Response $original, ?int $status = null): JsonResponse
+    {
+        $status ??= $original?->getStatusCode() ?? Response::HTTP_UNAUTHORIZED;
 
         $response = new JsonResponse(
             [

@@ -22,6 +22,7 @@ Un ADR consigne une décision d'architecture : son contexte, ce qui a été déc
 | [0014](0014-bus-de-commandes-et-d-evenements.md) | Bus de commandes et d'événements, commande qui renvoie son résultat | Accepté |
 | [0015](0015-historique-des-conversions-sur-evenement.md) | Historique des conversions enregistré sur événement | Accepté, remplace partiellement [0003](0003-ports-et-doublures-en-memoire.md) (port de l'historique) ; partiellement remplacé par [0016](0016-lecture-de-l-historique-des-conversions.md) (lecture de l'historique) |
 | [0016](0016-lecture-de-l-historique-des-conversions.md) | Lecture de l'historique des conversions : DBAL, pagination, jours de Paris | Accepté, remplace partiellement [0015](0015-historique-des-conversions-sur-evenement.md) (lecture de l'historique) |
+| [0017](0017-limitation-de-debit.md) | Limitation de débit : compteurs Redis, conversions par utilisateur, échecs de connexion | Accepté |
 
 ## Mode d'emploi
 
